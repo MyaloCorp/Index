@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dvi.ingest import Cursor, CursorStore
+from disruption_index.ingest import Cursor, CursorStore
 
 from .conftest import FIXED_NOW
 

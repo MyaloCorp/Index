@@ -22,12 +22,13 @@ import json
 import os
 import stat
 import tempfile
+from collections.abc import Iterator
 from dataclasses import asdict, dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any
 
-from dvi.ingest.base import RawRecord
+from disruption_index.ingest.base import RawRecord
 
 MANIFEST_NAME = "manifest.jsonl"
 
@@ -64,7 +65,7 @@ class StoredBlob:
 
 
 def _utcnow() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 class RawStore:
@@ -116,7 +117,9 @@ class RawStore:
             # Same record, same bytes: re-running changes nothing on disk. Returning the
             # existing entry (rather than appending a duplicate line) is what makes a
             # re-run a true no-op instead of a slowly-growing manifest.
-            return StoredBlob(entry=self._entry_for(record.record_id, digest), path=path, written=False)
+            return StoredBlob(
+                entry=self._entry_for(record.record_id, digest), path=path, written=False
+            )
 
         newly_written = not path.exists()
         if newly_written:

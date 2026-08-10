@@ -7,9 +7,9 @@ naming a different slug, not touching the engine.
 
 from __future__ import annotations
 
-from typing import Callable
+from collections.abc import Callable
 
-from dvi.ingest.base import Adapter
+from disruption_index.ingest.base import Adapter
 
 AdapterFactory = Callable[..., Adapter]
 
@@ -30,7 +30,9 @@ def create(slug: str, **kwargs: object) -> Adapter:
     try:
         factory = _REGISTRY[slug]
     except KeyError:
-        raise KeyError(f"unknown source {slug!r}; known: {', '.join(available()) or '(none)'}") from None
+        raise KeyError(
+            f"unknown source {slug!r}; known: {', '.join(available()) or '(none)'}"
+        ) from None
     return factory(**kwargs)
 
 

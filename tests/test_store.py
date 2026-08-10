@@ -7,13 +7,15 @@ import stat
 
 import pytest
 
-from dvi.ingest import RawRecord, RawStore
-from dvi.ingest.store import RawStoreError
+from disruption_index.ingest import RawRecord, RawStore
+from disruption_index.ingest.store import RawStoreError
 
 from .conftest import FIXED_NOW
 
 
-def record(content: bytes = b'{"a":1}', record_id: str = "r1", cursor: str = "2024-01-01") -> RawRecord:
+def record(
+    content: bytes = b'{"a":1}', record_id: str = "r1", cursor: str = "2024-01-01"
+) -> RawRecord:
     return RawRecord(
         record_id=record_id,
         cursor=cursor,

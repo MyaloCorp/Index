@@ -3,8 +3,8 @@ from __future__ import annotations
 import httpx
 import pytest
 
-from dvi.ingest import PoliteClient
-from dvi.ingest.http import PolitenessError
+from disruption_index.ingest import PoliteClient
+from disruption_index.ingest.http import PolitenessError
 
 UA = "DVI research bot (ops@example.com)"
 
@@ -58,9 +58,10 @@ def test_honours_retry_after(fake_sleep, tick_clock) -> None:
 
 def test_gives_up_after_max_retries(fake_sleep, tick_clock) -> None:
     sleep, slept = fake_sleep
-    with client(
-        lambda r: httpx.Response(500), sleep=sleep, clock=tick_clock, max_retries=2
-    ) as c, pytest.raises(httpx.HTTPStatusError):
+    with (
+        client(lambda r: httpx.Response(500), sleep=sleep, clock=tick_clock, max_retries=2) as c,
+        pytest.raises(httpx.HTTPStatusError),
+    ):
         c.get("https://data.sec.gov/x.json")
     assert slept == [1.0, 2.0]  # 3 attempts, 2 waits
 

@@ -8,10 +8,11 @@ no network at all.
 from __future__ import annotations
 
 import json
-from typing import Any, Iterator, Sequence
+from collections.abc import Iterator, Sequence
+from typing import Any
 
-from dvi.ingest.base import Adapter, CursorValue, RawRecord
-from dvi.ingest.registry import register
+from disruption_index.ingest.base import Adapter, CursorValue, RawRecord
+from disruption_index.ingest.registry import register
 
 DEFAULT_RECORDS: tuple[dict[str, Any], ...] = (
     {"filing": "0000320193-24-000001", "date": "2024-02-01", "cik": "0000320193"},

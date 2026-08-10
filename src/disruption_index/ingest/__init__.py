@@ -1,0 +1,24 @@
+"""Stage 1 — Ingest.
+
+Shared spine every source drops in behind (§3.1, §4): free default or paid accelerant,
+the engine only ever sees `Adapter`.
+"""
+
+from disruption_index.ingest import fixture as _fixture  # noqa: F401  — registers the demo source
+from disruption_index.ingest.base import Adapter, RawRecord
+from disruption_index.ingest.cursor import Cursor, CursorStore
+from disruption_index.ingest.http import PoliteClient
+from disruption_index.ingest.runner import IngestReport, run_ingest
+from disruption_index.ingest.store import RawStore, StoredBlob
+
+__all__ = [
+    "Adapter",
+    "RawRecord",
+    "Cursor",
+    "CursorStore",
+    "PoliteClient",
+    "RawStore",
+    "StoredBlob",
+    "IngestReport",
+    "run_ingest",
+]

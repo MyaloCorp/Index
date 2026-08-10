@@ -15,7 +15,7 @@ import json
 import os
 import tempfile
 from dataclasses import asdict, dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 
@@ -30,7 +30,7 @@ class Cursor:
         return Cursor(
             source=self.source,
             value=value,
-            updated_at=(at or datetime.now(timezone.utc)).isoformat(),
+            updated_at=(at or datetime.now(UTC)).isoformat(),
             records_seen=self.records_seen + records_seen,
         )
 

@@ -2,31 +2,48 @@
 
 Factor-pluggable batch pipeline that ranks public companies structurally exposed to lose
 from an external disruptive factor. v1 factor: `ai_screen_work`.
-See [CLAUDE.md](CLAUDE.md) for the non-negotiables and `architecture.md` (Draft v0.2).
+Non-negotiables and pillar definitions: [CLAUDE.md](CLAUDE.md). Design: `architecture.md` (Draft v0.2).
 
 ## Quickstart
 
 ```bash
-uv sync
-uv run pytest
-uv run dvi sources
-uv run dvi ingest --source fixture      # writes data/raw/fixture/, advances the cursor
-uv run dvi ingest --source fixture      # no-op: nothing new behind the cursor
+uv sync                                   # puts `dvi` on PATH (editable)
+make check                                # ruff + mypy + pytest
+uv run dvi ingest   --factor ai_screen_work
+uv run dvi score    --factor ai_screen_work
+uv run dvi publish  --factor ai_screen_work   # -> data/processed/ai_screen_work/index_<date>.{csv,json}
+uv run dvi backtest --factor ai_screen_work
 ```
 
-## Stage 1 — Ingest (DVI-001)
+On OneDrive-synced checkouts, `export UV_LINK_MODE=copy` avoids uv hardlink errors.
+
+## Layout
+
+```
+src/disruption_index/
+  ingest/     stage 1 — adapters, immutable raw store, cursors, polite HTTP
+  normalize/  stage 2 — entity resolution (DVI-007); today: an index of what landed
+  score/      stage 3 — pillars F/R/I/X (DVI-008..013); today: null-scored stubs
+  publish/    stage 4 — dated index snapshots (DVI-014)
+  validate/   stage 5 — validation + thesis backtest (DVI-015/016)
+config/
+  universe.yaml            candidate companies + filters; each names its core_task
+  factors/<factor>.yaml    thesis, falsification condition, sources, pillar weights, evidence queries
+data/                      raw/ (immutable) -> interim/ -> processed/; state/ holds cursors; gitignored
+```
+
+## Stage 1 — Ingest
 
 | Module | Role |
 | --- | --- |
-| [ingest/base.py](src/dvi/ingest/base.py) | `Adapter` ABC + `RawRecord`. The only interface a source implements. |
-| [ingest/store.py](src/dvi/ingest/store.py) | Write-once, content-addressed raw store + append-only manifest. |
-| [ingest/cursor.py](src/dvi/ingest/cursor.py) | Incremental high-water marks in `data/state/cursors/`. |
-| [ingest/http.py](src/dvi/ingest/http.py) | Polite HTTP: descriptive UA, rate limit, retry/backoff, disk cache. |
-| [ingest/runner.py](src/dvi/ingest/runner.py) | Fetch → filter stale → write → advance cursor → report. |
-| [ingest/registry.py](src/dvi/ingest/registry.py) | Slug → adapter, so source choice is config, not code. |
-| [ingest/fixture.py](src/dvi/ingest/fixture.py) | Reference adapter; the template for DVI-002..006. |
+| [ingest/base.py](src/disruption_index/ingest/base.py) | `Adapter` ABC + `RawRecord`. A source implements one method. |
+| [ingest/store.py](src/disruption_index/ingest/store.py) | Write-once, content-addressed blobs + append-only manifest. |
+| [ingest/cursor.py](src/disruption_index/ingest/cursor.py) | Incremental high-water marks in `data/state/cursors/`. |
+| [ingest/http.py](src/disruption_index/ingest/http.py) | Polite HTTP: descriptive UA, rate limit, backoff, disk cache. |
+| [ingest/runner.py](src/disruption_index/ingest/runner.py) | Fetch → filter stale → write → advance cursor → report. |
+| [ingest/registry.py](src/disruption_index/ingest/registry.py) | Slug → adapter, so source choice is config, not code. |
 
-Writing a new adapter is one method:
+Writing an adapter is one method:
 
 ```python
 @register("sec_companyfacts")
@@ -37,18 +54,6 @@ class CompanyFactsAdapter(Adapter):
         yield RawRecord(record_id=..., cursor=..., content=..., source_uri=...)
 ```
 
-Everything else — de-duplication, idempotency, provenance, cursor persistence — is the
-runner's job, so every source behaves identically on re-run.
-
-### On-disk layout
-
-```
-data/raw/<source>/manifest.jsonl              one line per fetch event (URI + fetch time)
-data/raw/<source>/blobs/<ab>/<sha256>.json    verbatim payload, read-only
-data/state/cursors/<source>.json              high-water mark (safe to delete → replay)
-data/cache/                                   HTTP cache; disposable
-```
-
-`data/raw/` is never mutated. A restatement is a new blob under the same `record_id`;
-both versions stay auditable. Deleting a cursor replays a source onto the *same* blobs,
-because blobs are named by their own sha256.
+De-duplication, idempotency, provenance, and cursor persistence belong to the runner, so
+every source behaves identically on re-run. `data/raw/` is never mutated: a restatement is
+a new blob under the same `record_id`, and deleting a cursor replays onto the same blobs.

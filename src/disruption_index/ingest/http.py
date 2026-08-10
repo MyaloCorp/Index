@@ -18,9 +18,10 @@ from __future__ import annotations
 import hashlib
 import json
 import time
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Mapping
+from typing import Any
 from urllib.parse import urlencode, urlsplit
 
 import httpx
@@ -148,7 +149,7 @@ class PoliteClient:
         raise last_error
 
     def _delay(self, attempt: int) -> float:
-        return min(self.backoff * (2**attempt), self.max_backoff)
+        return float(min(self.backoff * (2**attempt), self.max_backoff))
 
     def _throttle(self, url: str) -> None:
         host = urlsplit(url).netloc
@@ -205,6 +206,6 @@ def _retry_after(response: httpx.Response) -> float | None:
     if not value:
         return None
     try:
-        return float(value)
+        return float(str(value))
     except ValueError:  # HTTP-date form; back off conservatively instead of parsing
         return None

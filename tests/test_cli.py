@@ -1,9 +1,28 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
-from dvi.cli import main
-from dvi.ingest import registry
+from disruption_index.cli import main
+from disruption_index.ingest import registry
+
+REPO_CONFIG = Path(__file__).resolve().parents[1] / "config"
+
+
+def ingest_argv(tmp_path: Path, *extra: str) -> list[str]:
+    return [
+        "--data-root",
+        str(tmp_path),
+        "--config-dir",
+        str(REPO_CONFIG),
+        "ingest",
+        "--factor",
+        "ai_screen_work",
+        "--source",
+        "fixture",
+        *extra,
+    ]
 
 
 def test_fixture_source_is_registered() -> None:
@@ -16,24 +35,30 @@ def test_unknown_source_names_the_known_ones() -> None:
         registry.create("does-not-exist")
 
 
-def test_ingest_then_rerun_is_idempotent(tmp_path, capsys) -> None:
-    argv = ["--data-root", str(tmp_path), "ingest", "--source", "fixture"]
-
-    assert main(argv) == 0
+def test_ingest_then_rerun_is_idempotent(tmp_path: Path, capsys) -> None:
+    assert main(ingest_argv(tmp_path)) == 0
     assert "written=3" in capsys.readouterr().out
 
-    assert main(argv) == 0
+    assert main(ingest_argv(tmp_path)) == 0
     assert "written=0" in capsys.readouterr().out
 
     assert (tmp_path / "raw" / "fixture" / "manifest.jsonl").exists()
     assert (tmp_path / "state" / "cursors" / "fixture.json").exists()
 
 
-def test_reset_cursor_replays(tmp_path, capsys) -> None:
-    argv = ["--data-root", str(tmp_path), "ingest", "--source", "fixture"]
-    main(argv)
+def test_reset_cursor_replays(tmp_path: Path, capsys) -> None:
+    main(ingest_argv(tmp_path))
     capsys.readouterr()
 
-    main([*argv, "--reset-cursor"])
+    main(ingest_argv(tmp_path, "--reset-cursor"))
     out = capsys.readouterr().out
     assert "written=0" in out and "deduped=3" in out
+
+
+def test_ingest_defaults_to_the_factors_configured_sources(tmp_path: Path, capsys) -> None:
+    argv = ingest_argv(tmp_path)
+    argv.remove("--source")
+    argv.remove("fixture")
+
+    assert main(argv) == 0
+    assert "fixture: written=3" in capsys.readouterr().out

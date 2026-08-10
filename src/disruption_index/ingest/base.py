@@ -12,8 +12,9 @@ from __future__ import annotations
 import hashlib
 import mimetypes
 from abc import ABC, abstractmethod
+from collections.abc import Iterable
 from dataclasses import dataclass, field
-from typing import Any, ClassVar, Iterable, Iterator
+from typing import Any, ClassVar
 
 # Cursor markers are opaque strings. Adapters MUST choose an encoding that sorts
 # lexicographically in fetch order (ISO-8601 timestamps, zero-padded EDGAR accession
@@ -50,14 +51,18 @@ class RawRecord:
     @property
     def suffix(self) -> str:
         base = self.content_type.split(";", 1)[0].strip()
-        return {
-            "application/json": ".json",
-            "text/csv": ".csv",
-            "text/html": ".html",
-            "text/plain": ".txt",
-            "application/xml": ".xml",
-            "text/xml": ".xml",
-        }.get(base) or mimetypes.guess_extension(base) or ".bin"
+        return (
+            {
+                "application/json": ".json",
+                "text/csv": ".csv",
+                "text/html": ".html",
+                "text/plain": ".txt",
+                "application/xml": ".xml",
+                "text/xml": ".xml",
+            }.get(base)
+            or mimetypes.guess_extension(base)
+            or ".bin"
+        )
 
 
 class Adapter(ABC):
@@ -100,19 +105,3 @@ class Adapter(ABC):
 
     def __repr__(self) -> str:  # pragma: no cover - debugging aid
         return f"<{type(self).__name__} source={self.source!r}>"
-
-
-class StaticAdapter(Adapter):
-    """In-memory adapter over a fixed record list — fixtures, tests, and vendored files."""
-
-    source = "static"
-
-    def __init__(self, records: Iterable[RawRecord], source: str | None = None) -> None:
-        self._records = list(records)
-        if source:
-            self.source = source
-
-    def fetch(self, since: CursorValue | None = None) -> Iterator[RawRecord]:
-        for record in sorted(self._records, key=lambda r: r.cursor):
-            if self.is_newer(record.cursor, since):
-                yield record

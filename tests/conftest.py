@@ -1,16 +1,16 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from collections.abc import Callable
+from datetime import UTC, datetime
 from itertools import count
 from pathlib import Path
-from typing import Callable
 
 import pytest
 
-from dvi.ingest import CursorStore, RawStore
-from dvi.paths import DataLayout
+from disruption_index.ingest import CursorStore, RawStore
+from disruption_index.paths import DataLayout
 
-FIXED_NOW = datetime(2026, 1, 2, 3, 4, 5, tzinfo=timezone.utc)
+FIXED_NOW = datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC)
 
 
 @pytest.fixture

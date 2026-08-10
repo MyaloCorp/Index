@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from dvi.ingest import CursorStore, RawStore, run_ingest
-from dvi.ingest.fixture import DEFAULT_RECORDS, FixtureAdapter
+from disruption_index.ingest import CursorStore, RawStore, run_ingest
+from disruption_index.ingest.fixture import DEFAULT_RECORDS, FixtureAdapter
 
 LATER_RECORD: dict[str, Any] = {
     "filing": "0000320193-24-000004",
@@ -15,7 +15,9 @@ LATER_RECORD: dict[str, Any] = {
 
 
 def snapshot(store: RawStore) -> tuple[bytes, list[str]]:
-    blobs = sorted(p.relative_to(store.dir).as_posix() for p in store.blobs.rglob("*") if p.is_file())
+    blobs = sorted(
+        p.relative_to(store.dir).as_posix() for p in store.blobs.rglob("*") if p.is_file()
+    )
     return store.manifest_path.read_bytes(), blobs
 
 
@@ -35,7 +37,9 @@ def test_fixture_adapter_round_trips_deterministically(
 
     # Same records + same clock => a store built from scratch elsewhere is byte-identical.
     elsewhere = RawStore(tmp_path / "other" / "raw", "fixture")
-    run_ingest(FixtureAdapter(), elsewhere, CursorStore(tmp_path / "other" / "state"), now=frozen_now)
+    run_ingest(
+        FixtureAdapter(), elsewhere, CursorStore(tmp_path / "other" / "state"), now=frozen_now
+    )
     assert snapshot(elsewhere) == (manifest, blobs)
 
 
@@ -83,7 +87,9 @@ def test_over_fetching_adapter_cannot_move_the_cursor_backwards(
     run_ingest(FixtureAdapter(), store, cursors, now=frozen_now)
     before = snapshot(store)
 
-    report = run_ingest(SloppyAdapter([*DEFAULT_RECORDS, LATER_RECORD]), store, cursors, now=frozen_now)
+    report = run_ingest(
+        SloppyAdapter([*DEFAULT_RECORDS, LATER_RECORD]), store, cursors, now=frozen_now
+    )
 
     assert report.skipped_stale == 3
     assert report.written == 1

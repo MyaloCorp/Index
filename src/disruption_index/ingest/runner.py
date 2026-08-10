@@ -8,13 +8,13 @@ source — free or paid — is idempotent under re-run in exactly the same way (
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime, timezone
-from typing import Callable
+from datetime import UTC, datetime
 
-from dvi.ingest.base import Adapter
-from dvi.ingest.cursor import CursorStore
-from dvi.ingest.store import RawStore
+from disruption_index.ingest.base import Adapter
+from disruption_index.ingest.cursor import CursorStore
+from disruption_index.ingest.store import RawStore
 
 log = logging.getLogger(__name__)
 
@@ -44,7 +44,7 @@ def run_ingest(
     *,
     limit: int | None = None,
     dry_run: bool = False,
-    now: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
+    now: Callable[[], datetime] = lambda: datetime.now(UTC),
 ) -> IngestReport:
     cursor = cursors.load(adapter.source)
     since = cursor.value
@@ -71,7 +71,7 @@ def run_ingest(
             log.info("%s: stopping at --limit %d", adapter.source, limit)
             break
 
-    if newest != since and not dry_run:
+    if newest is not None and newest != since and not dry_run:
         cursors.save(cursor.advanced_to(newest, records_seen=written + deduped, at=now()))
 
     report = IngestReport(
