@@ -18,6 +18,8 @@ from disruption_index.normalize.exposure import SOURCE as EXPOSURE_SOURCE
 from disruption_index.normalize.exposure import run_exposure
 from disruption_index.normalize.fundamentals import SOURCE as FUNDAMENTALS_SOURCE
 from disruption_index.normalize.fundamentals import run_fundamentals
+from disruption_index.normalize.industry_mix import SOURCE as INDUSTRY_MIX_SOURCE
+from disruption_index.normalize.industry_mix import run_industry_mix
 from disruption_index.paths import DataLayout
 
 
@@ -52,4 +54,6 @@ def run_normalize(factor: FactorConfig, layout: DataLayout) -> Path:
         run_evidence(factor, layout)
     if EXPOSURE_SOURCE in factor.sources:
         run_exposure(factor, layout)
+    if INDUSTRY_MIX_SOURCE in factor.sources:
+        run_industry_mix(factor, layout)
     return out

@@ -55,6 +55,15 @@ exposure:
       title_column: isco_title
       score_column: exposure_score
 
+  # DVI-005. Annual BLS OES national industry-occupation employment matrix. Pin the
+  # vintage: changing it shifts every industry's occupation mix, and so every F score.
+  industry_matrix:
+    source: bls_oes
+    version: "" # e.g. "2024"
+    url: ""
+    path: ""
+    industry_scheme: naics_4
+
 
 pillars:
   # Composite V = weighted blend; weights are priors until the backtest earns better ones

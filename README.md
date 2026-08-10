@@ -54,6 +54,11 @@ data/                      raw/ (immutable) -> interim/ -> processed/; state/ ho
 | [normalize/fundamentals.py](src/disruption_index/normalize/fundamentals.py) | DVI-002: tag-mapped extraction + coverage report. |
 | [ingest/sec_fulltext.py](src/disruption_index/ingest/sec_fulltext.py) | DVI-003: EDGAR full-text search + matched documents. |
 | [normalize/evidence.py](src/disruption_index/normalize/evidence.py) | DVI-003: citable snippets with section + accession + URL. |
+| [ingest/dataset.py](src/disruption_index/ingest/dataset.py) | Pinned static dataset releases (shared by DVI-004/005). |
+| [ingest/ai_exposure.py](src/disruption_index/ingest/ai_exposure.py) | DVI-004: AIOE / Eloundou / ILO exposure releases. |
+| [normalize/exposure.py](src/disruption_index/normalize/exposure.py) | DVI-004: scores + within-dataset percentiles. |
+| [ingest/bls_oes.py](src/disruption_index/ingest/bls_oes.py) | DVI-005: BLS OES industry-occupation matrix release. |
+| [normalize/industry_mix.py](src/disruption_index/normalize/industry_mix.py) | DVI-005: industry → occupation weights + suppression report. |
 
 Writing an adapter is one method:
 
