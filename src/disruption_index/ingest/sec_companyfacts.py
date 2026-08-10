@@ -63,9 +63,13 @@ class SecCompanyFactsAdapter(Adapter):
 
     def partitions(self) -> Sequence[str]:
         """One cursor per CIK — see `Adapter.partitions` for why this can't be global."""
+        return sorted(self.ticker_map())
+
+    def ticker_map(self) -> dict[str, str]:
+        """CIK -> ticker, resolved once. Other SEC adapters reuse this (DVI-003)."""
         if not self._cik_to_ticker:
             self._cik_to_ticker = self._resolve_ciks()
-        return sorted(self._cik_to_ticker)
+        return self._cik_to_ticker
 
     def _resolve_ciks(self) -> dict[str, str]:
         """Ticker → CIK from SEC's own mapping, so no CIK is ever hand-copied.

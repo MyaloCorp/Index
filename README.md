@@ -52,6 +52,8 @@ data/                      raw/ (immutable) -> interim/ -> processed/; state/ ho
 | [ingest/registry.py](src/disruption_index/ingest/registry.py) | Slug → adapter, so source choice is config, not code. |
 | [ingest/sec_companyfacts.py](src/disruption_index/ingest/sec_companyfacts.py) | DVI-002: EDGAR XBRL fundamentals, one cursor per CIK. |
 | [normalize/fundamentals.py](src/disruption_index/normalize/fundamentals.py) | DVI-002: tag-mapped extraction + coverage report. |
+| [ingest/sec_fulltext.py](src/disruption_index/ingest/sec_fulltext.py) | DVI-003: EDGAR full-text search + matched documents. |
+| [normalize/evidence.py](src/disruption_index/normalize/evidence.py) | DVI-003: citable snippets with section + accession + URL. |
 
 Writing an adapter is one method:
 

@@ -20,6 +20,7 @@ falsified_if: >
 sources:
   - fixture # offline reference source; keeps CI network-free
   - sec_companyfacts # DVI-002 fundamentals (needs DVI_USER_AGENT)
+  - sec_fulltext # DVI-003 qualitative evidence (needs DVI_USER_AGENT)
 
 exposure:
   dataset: aioe # AIOE (Felten et al.); alternatives: eloundou, ilo
@@ -58,8 +59,11 @@ evidence:
     - "seat-based"
     - "attrition"
     - "labor arbitrage"
+  forms: ["10-K", "10-Q", "20-F"]
   snippet_context_chars: 600
   max_hits_per_company: 50
+  # Fetch the matched filing itself. Off = hit lists only (cheap, no snippets to review).
+  fetch_documents: true
 
 # Every admitted company must carry at least one of these, measured over time (CLAUDE.md #2).
 observables:
