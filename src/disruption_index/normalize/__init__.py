@@ -14,6 +14,8 @@ from disruption_index.config import FactorConfig
 from disruption_index.ingest.store import RawStore
 from disruption_index.normalize.evidence import SOURCE as EVIDENCE_SOURCE
 from disruption_index.normalize.evidence import run_evidence
+from disruption_index.normalize.exposure import SOURCE as EXPOSURE_SOURCE
+from disruption_index.normalize.exposure import run_exposure
 from disruption_index.normalize.fundamentals import SOURCE as FUNDAMENTALS_SOURCE
 from disruption_index.normalize.fundamentals import run_fundamentals
 from disruption_index.paths import DataLayout
@@ -48,4 +50,6 @@ def run_normalize(factor: FactorConfig, layout: DataLayout) -> Path:
         run_fundamentals(factor, layout)
     if EVIDENCE_SOURCE in factor.sources:
         run_evidence(factor, layout)
+    if EXPOSURE_SOURCE in factor.sources:
+        run_exposure(factor, layout)
     return out

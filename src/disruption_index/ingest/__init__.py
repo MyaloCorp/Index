@@ -4,6 +4,7 @@ Shared spine every source drops in behind (§3.1, §4): free default or paid acc
 the engine only ever sees `Adapter`.
 """
 
+from disruption_index.ingest import ai_exposure as _ai_exposure  # noqa: F401
 from disruption_index.ingest import fixture as _fixture  # noqa: F401  — registers sources
 from disruption_index.ingest import sec_companyfacts as _sec_companyfacts  # noqa: F401
 from disruption_index.ingest import sec_fulltext as _sec_fulltext  # noqa: F401

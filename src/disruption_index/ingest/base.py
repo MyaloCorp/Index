@@ -78,9 +78,13 @@ class Adapter(ABC):
     source: ClassVar[str]
     """Short slug; also the `data/raw/<source>/` partition. e.g. "sec_companyfacts"."""
 
+    shared_base: ClassVar[bool] = False
+    """Set on intermediate base classes (e.g. DatasetAdapter) that no source uses directly."""
+
     def __init_subclass__(cls, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)
-        if not getattr(cls, "__abstractmethods__", None) and not getattr(cls, "source", ""):
+        concrete = not getattr(cls, "__abstractmethods__", None)
+        if concrete and not cls.__dict__.get("shared_base") and not getattr(cls, "source", ""):
             raise TypeError(f"{cls.__name__} must declare a `source` slug")
 
     def partitions(self) -> Sequence[str] | None:

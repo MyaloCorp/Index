@@ -23,9 +23,38 @@ sources:
   - sec_fulltext # DVI-003 qualitative evidence (needs DVI_USER_AGENT)
 
 exposure:
-  dataset: aioe # AIOE (Felten et al.); alternatives: eloundou, ilo
+  primary: aioe # which dataset the F pillar leads with; others are cross-checks
   occupation_scheme: soc_2018
-  industry_matrix: bls_oes # occupation-mix weights per industry (DVI-005)
+
+  # DVI-004. Pin a version and paste the release URL (or vendor the file and set `path`).
+  # Left blank deliberately: fetching whatever a moving URL serves today would let an
+  # exposure table change under a published index. `dvi ingest` refuses until pinned.
+  datasets:
+    aioe: # Felten, Raj & Seamans — AI Occupational Exposure, by SOC
+      version: ""
+      url: ""
+      path: ""
+      scheme: soc_2018
+      occupation_column: SOC
+      title_column: Title
+      score_column: AIOE
+    eloundou: # "GPTs are GPTs" — LLM task exposure aggregated to SOC
+      version: ""
+      url: ""
+      path: ""
+      scheme: soc_2018
+      occupation_column: occupation_code
+      title_column: occupation_title
+      score_column: exposure_beta
+    ilo: # ILO generative-AI exposure, ISCO-08 (non-US coverage)
+      version: ""
+      url: ""
+      path: ""
+      scheme: isco_08
+      occupation_column: isco_code
+      title_column: isco_title
+      score_column: exposure_score
+
 
 pillars:
   # Composite V = weighted blend; weights are priors until the backtest earns better ones
