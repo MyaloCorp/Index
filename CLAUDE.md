@@ -67,6 +67,11 @@ Each stage is independently runnable and idempotent, writing to a layered store:
   after the guarantee it protects.
 - Config, not code: universe in `config/universe.yaml`, factors in `config/factors/<f>.yaml`.
 
+## Environment
+
+`DVI_USER_AGENT="Name (email)"` — required by SEC EDGAR's fair-access policy; adapters
+refuse to start without it rather than getting the IP blocked.
+
 ## Local gate
 
 ```bash

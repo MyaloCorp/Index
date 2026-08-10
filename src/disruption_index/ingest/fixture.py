@@ -11,7 +11,7 @@ import json
 from collections.abc import Iterator, Sequence
 from typing import Any
 
-from disruption_index.ingest.base import Adapter, CursorValue, RawRecord
+from disruption_index.ingest.base import Adapter, AdapterContext, CursorValue, RawRecord
 from disruption_index.ingest.registry import register
 
 DEFAULT_RECORDS: tuple[dict[str, Any], ...] = (
@@ -21,14 +21,15 @@ DEFAULT_RECORDS: tuple[dict[str, Any], ...] = (
 )
 
 
-@register("fixture")
 class FixtureAdapter(Adapter):
     source = "fixture"
 
     def __init__(self, records: Sequence[dict[str, Any]] = DEFAULT_RECORDS) -> None:
         self.records = list(records)
 
-    def fetch(self, since: CursorValue | None = None) -> Iterator[RawRecord]:
+    def fetch(
+        self, since: CursorValue | None = None, *, partition: str | None = None
+    ) -> Iterator[RawRecord]:
         for item in sorted(self.records, key=lambda r: r["date"]):
             cursor = item["date"]
             if not self.is_newer(cursor, since):
@@ -43,3 +44,8 @@ class FixtureAdapter(Adapter):
                 content_type="application/json",
                 meta={"cik": item["cik"]},
             )
+
+
+@register("fixture")
+def _fixture(ctx: AdapterContext) -> Adapter:
+    return FixtureAdapter()

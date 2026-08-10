@@ -56,9 +56,14 @@ def test_reset_cursor_replays(tmp_path: Path, capsys) -> None:
 
 
 def test_ingest_defaults_to_the_factors_configured_sources(tmp_path: Path, capsys) -> None:
+    """Every source in the factor config runs; a source that cannot start is reported."""
     argv = ingest_argv(tmp_path)
     argv.remove("--source")
     argv.remove("fixture")
 
-    assert main(argv) == 0
-    assert "fixture: written=3" in capsys.readouterr().out
+    # sec_companyfacts needs DVI_USER_AGENT, which CI deliberately does not set.
+    assert main(argv) == 1
+    captured = capsys.readouterr()
+    assert "fixture: written=3" in captured.out  # the offline source still ran
+    assert "sec_companyfacts: FAILED" in captured.err
+    assert "user_agent" in captured.err

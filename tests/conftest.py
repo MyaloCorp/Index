@@ -24,6 +24,11 @@ def store(layout: DataLayout) -> RawStore:
 
 
 @pytest.fixture
+def store_factory(layout: DataLayout) -> Callable[[str], RawStore]:
+    return lambda source: RawStore(layout.raw, source)
+
+
+@pytest.fixture
 def cursors(layout: DataLayout) -> CursorStore:
     return CursorStore(layout.state)
 

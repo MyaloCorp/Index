@@ -17,7 +17,7 @@ def run(tmp_path: Path, *argv: str) -> int:
 
 
 def test_pipeline_runs_end_to_end_offline(tmp_path: Path, capsys) -> None:
-    assert run(tmp_path, "ingest", "--factor", FACTOR) == 0
+    assert run(tmp_path, "ingest", "--factor", FACTOR, "--source", "fixture") == 0
     assert run(tmp_path, "score", "--factor", FACTOR) == 0
     assert run(tmp_path, "publish", "--factor", FACTOR, "--as-of", "2026-01-01") == 0
     capsys.readouterr()
@@ -32,7 +32,7 @@ def test_pipeline_runs_end_to_end_offline(tmp_path: Path, capsys) -> None:
 
 
 def test_stub_scores_are_null_not_invented(tmp_path: Path) -> None:
-    run(tmp_path, "ingest", "--factor", FACTOR)
+    run(tmp_path, "ingest", "--factor", FACTOR, "--source", "fixture")
     run(tmp_path, "score", "--factor", FACTOR)
 
     rows = [
@@ -48,7 +48,7 @@ def test_stub_scores_are_null_not_invented(tmp_path: Path) -> None:
 
 
 def test_normalize_indexes_what_ingest_landed(tmp_path: Path) -> None:
-    run(tmp_path, "ingest", "--factor", FACTOR)
+    run(tmp_path, "ingest", "--factor", FACTOR, "--source", "fixture")
     run(tmp_path, "score", "--factor", FACTOR)
 
     lines = (tmp_path / "interim" / FACTOR / "raw_index.jsonl").read_text().splitlines()
@@ -57,7 +57,7 @@ def test_normalize_indexes_what_ingest_landed(tmp_path: Path) -> None:
 
 
 def test_backtest_refuses_with_one_snapshot(tmp_path: Path, capsys) -> None:
-    run(tmp_path, "ingest", "--factor", FACTOR)
+    run(tmp_path, "ingest", "--factor", FACTOR, "--source", "fixture")
     run(tmp_path, "score", "--factor", FACTOR)
     run(tmp_path, "publish", "--factor", FACTOR, "--as-of", "2026-01-01")
     capsys.readouterr()
@@ -67,7 +67,7 @@ def test_backtest_refuses_with_one_snapshot(tmp_path: Path, capsys) -> None:
 
 
 def test_snapshots_are_dated_not_overwritten(tmp_path: Path) -> None:
-    run(tmp_path, "ingest", "--factor", FACTOR)
+    run(tmp_path, "ingest", "--factor", FACTOR, "--source", "fixture")
     run(tmp_path, "score", "--factor", FACTOR)
     run(tmp_path, "publish", "--factor", FACTOR, "--as-of", "2026-01-01")
     run(tmp_path, "publish", "--factor", FACTOR, "--as-of", "2026-04-01")

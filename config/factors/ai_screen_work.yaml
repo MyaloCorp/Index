@@ -18,7 +18,8 @@ falsified_if: >
 # Ingest sources for this factor. Free-source-first: swapping in a paid accelerant is a
 # change to this list, never to the engine (§4).
 sources:
-  - fixture
+  - fixture # offline reference source; keeps CI network-free
+  - sec_companyfacts # DVI-002 fundamentals (needs DVI_USER_AGENT)
 
 exposure:
   dataset: aioe # AIOE (Felten et al.); alternatives: eloundou, ilo

@@ -11,9 +11,11 @@ from __future__ import annotations
 
 import hashlib
 import mimetypes
+import os
 from abc import ABC, abstractmethod
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, ClassVar
 
 # Cursor markers are opaque strings. Adapters MUST choose an encoding that sorts
@@ -81,9 +83,25 @@ class Adapter(ABC):
         if not getattr(cls, "__abstractmethods__", None) and not getattr(cls, "source", ""):
             raise TypeError(f"{cls.__name__} must declare a `source` slug")
 
+    def partitions(self) -> Sequence[str] | None:
+        """Independent cursor streams within this source, or None for a single stream.
+
+        Some endpoints are per-entity and serve the *whole* history each time
+        (EDGAR company-facts is one document per CIK). A single source-wide high-water
+        mark is wrong for those: one company filing today would push the mark past
+        another company's older-but-unseen filing, and that filing would never be
+        fetched. Partitioning gives each entity its own cursor.
+        """
+        return None
+
     @abstractmethod
-    def fetch(self, since: CursorValue | None = None) -> Iterable[RawRecord]:
+    def fetch(
+        self, since: CursorValue | None = None, *, partition: str | None = None
+    ) -> Iterable[RawRecord]:
         """Yield records strictly newer than `since` (all records when `since` is None).
+
+        Partitioned adapters receive `partition=<key>` as a keyword argument; the
+        `since` they get is that partition's cursor.
 
         Yield lazily where the source allows it: the runner writes each record as it
         arrives, so a mid-run failure still leaves the earlier blobs durably stored.
@@ -105,3 +123,24 @@ class Adapter(ABC):
 
     def __repr__(self) -> str:  # pragma: no cover - debugging aid
         return f"<{type(self).__name__} source={self.source!r}>"
+
+
+@dataclass(frozen=True, slots=True)
+class AdapterContext:
+    """What a registered adapter is allowed to know at construction time.
+
+    Adapters are built by the CLI, not by hand, so anything they need — which companies,
+    which config, how to identify themselves to a free API — arrives here rather than
+    through import-time globals.
+    """
+
+    config_dir: Path = Path("config")
+    user_agent: str = ""
+    universe: Any | None = None
+    factor: Any | None = None
+    cache_dir: Path | None = None
+
+    @classmethod
+    def from_env(cls, **kwargs: Any) -> AdapterContext:
+        ua = kwargs.pop("user_agent", "") or os.environ.get("DVI_USER_AGENT", "")
+        return cls(user_agent=ua, **kwargs)

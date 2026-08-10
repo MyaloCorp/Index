@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 
 from disruption_index.ingest.base import Adapter
@@ -31,10 +31,18 @@ class IngestReport:
     bytes_written: int = 0
     cursor_before: str | None = None
     cursor_after: str | None = None
+    partitions: int = 1
+    failures: tuple[str, ...] = ()
+    """Partitions that raised. One bad CIK must not lose the other 200 partitions' work."""
 
     @property
     def is_noop(self) -> bool:
         return self.written == 0 and self.cursor_before == self.cursor_after
+
+
+def cursor_key(source: str, partition: str | None) -> str:
+    # `__` not `:` — cursor keys become filenames, and Windows rejects colons.
+    return source if partition is None else f"{source}__{partition}"
 
 
 def run_ingest(
@@ -46,12 +54,57 @@ def run_ingest(
     dry_run: bool = False,
     now: Callable[[], datetime] = lambda: datetime.now(UTC),
 ) -> IngestReport:
-    cursor = cursors.load(adapter.source)
+    parts = adapter.partitions()
+    if parts is None:
+        return _ingest_partition(adapter, store, cursors, None, limit, dry_run, now)
+
+    merged = IngestReport(source=adapter.source, partitions=len(parts))
+    for partition in parts:
+        try:
+            one = _ingest_partition(adapter, store, cursors, partition, limit, dry_run, now)
+        except Exception:
+            # Degrade, don't crash: a delisted ticker or a 404 on one entity is normal.
+            log.exception("%s[%s]: partition failed", adapter.source, partition)
+            merged = replace(merged, failures=(*merged.failures, partition))
+            continue
+        merged = replace(
+            merged,
+            fetched=merged.fetched + one.fetched,
+            written=merged.written + one.written,
+            deduplicated=merged.deduplicated + one.deduplicated,
+            skipped_stale=merged.skipped_stale + one.skipped_stale,
+            bytes_written=merged.bytes_written + one.bytes_written,
+        )
+    log.info(
+        "%s: %d partitions, written=%d deduped=%d failed=%d",
+        adapter.source,
+        merged.partitions,
+        merged.written,
+        merged.deduplicated,
+        len(merged.failures),
+    )
+    return merged
+
+
+def _ingest_partition(
+    adapter: Adapter,
+    store: RawStore,
+    cursors: CursorStore,
+    partition: str | None,
+    limit: int | None,
+    dry_run: bool,
+    now: Callable[[], datetime],
+) -> IngestReport:
+    key = cursor_key(adapter.source, partition)
+    cursor = cursors.load(key)
     since = cursor.value
     newest = since
     fetched = written = deduped = stale = size = 0
 
-    for record in adapter.fetch(since):
+    records = (
+        adapter.fetch(since) if partition is None else adapter.fetch(since, partition=partition)
+    )
+    for record in records:
         fetched += 1
         if not adapter.is_newer(record.cursor, since):
             stale += 1
@@ -68,7 +121,7 @@ def run_ingest(
         if adapter.is_newer(record.cursor, newest):
             newest = record.cursor
         if limit is not None and fetched >= limit:
-            log.info("%s: stopping at --limit %d", adapter.source, limit)
+            log.info("%s: stopping at --limit %d", key, limit)
             break
 
     if newest is not None and newest != since and not dry_run:
@@ -82,11 +135,11 @@ def run_ingest(
         skipped_stale=stale,
         bytes_written=size,
         cursor_before=since,
-        cursor_after=since if dry_run else cursors.load(adapter.source).value,
+        cursor_after=since if dry_run else cursors.load(key).value,
     )
     log.info(
         "%s: fetched=%d written=%d deduped=%d stale=%d cursor %s -> %s",
-        report.source,
+        key,
         report.fetched,
         report.written,
         report.deduplicated,

@@ -11,6 +11,7 @@ import argparse
 import logging
 import sys
 from datetime import date
+from pathlib import Path
 
 from disruption_index import __version__
 from disruption_index.config import (
@@ -20,7 +21,7 @@ from disruption_index.config import (
     load_factor,
     load_universe,
 )
-from disruption_index.ingest import CursorStore, RawStore, registry, run_ingest
+from disruption_index.ingest import AdapterContext, CursorStore, RawStore, registry, run_ingest
 from disruption_index.normalize import run_normalize
 from disruption_index.paths import DEFAULT_DATA_ROOT, DataLayout
 from disruption_index.publish import run_publish
@@ -63,22 +64,37 @@ def _cmd_ingest(args: argparse.Namespace, factor: FactorConfig, layout: DataLayo
     if not slugs:
         log.warning("%s: no sources configured", factor.name)
     cursors = CursorStore(layout.state)
+    ctx = AdapterContext.from_env(
+        config_dir=Path(args.config_dir),
+        factor=factor,
+        universe=load_universe(args.config_dir),
+        cache_dir=layout.cache,
+    )
+    failed_sources = 0
     for slug in slugs:
-        adapter = registry.create(slug)
-        if args.reset_cursor:
-            cursors.reset(adapter.source)
-        report = run_ingest(
-            adapter,
-            RawStore(layout.raw, adapter.source),
-            cursors,
-            limit=args.limit,
-            dry_run=args.dry_run,
-        )
+        try:
+            adapter = registry.create(slug, ctx)
+            if args.reset_cursor:
+                cursors.reset(adapter.source)
+            report = run_ingest(
+                adapter,
+                RawStore(layout.raw, adapter.source),
+                cursors,
+                limit=args.limit,
+                dry_run=args.dry_run,
+            )
+        except Exception as exc:
+            # One misconfigured or unreachable source must not cost the others their run.
+            failed_sources += 1
+            log.error("%s: %s", slug, exc)
+            print(f"{slug}: FAILED ({exc})", file=sys.stderr)
+            continue
+        failed = f" failed={len(report.failures)}" if report.failures else ""
         print(
             f"{report.source}: written={report.written} deduped={report.deduplicated} "
-            f"stale={report.skipped_stale} cursor={report.cursor_after}"
+            f"stale={report.skipped_stale} cursor={report.cursor_after}{failed}"
         )
-    return 0
+    return 1 if failed_sources else 0
 
 
 def main(argv: list[str] | None = None) -> int:

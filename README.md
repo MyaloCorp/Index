@@ -15,6 +15,14 @@ uv run dvi publish  --factor ai_screen_work   # -> data/processed/ai_screen_work
 uv run dvi backtest --factor ai_screen_work
 ```
 
+Live SEC sources need a contact address, per EDGAR's fair-access rules:
+
+```bash
+export DVI_USER_AGENT="Your Name (you@example.com)"
+uv run dvi ingest --factor ai_screen_work                    # all configured sources
+uv run dvi ingest --factor ai_screen_work --source fixture   # offline only
+```
+
 On OneDrive-synced checkouts, `export UV_LINK_MODE=copy` avoids uv hardlink errors.
 
 ## Layout
@@ -42,6 +50,8 @@ data/                      raw/ (immutable) -> interim/ -> processed/; state/ ho
 | [ingest/http.py](src/disruption_index/ingest/http.py) | Polite HTTP: descriptive UA, rate limit, backoff, disk cache. |
 | [ingest/runner.py](src/disruption_index/ingest/runner.py) | Fetch → filter stale → write → advance cursor → report. |
 | [ingest/registry.py](src/disruption_index/ingest/registry.py) | Slug → adapter, so source choice is config, not code. |
+| [ingest/sec_companyfacts.py](src/disruption_index/ingest/sec_companyfacts.py) | DVI-002: EDGAR XBRL fundamentals, one cursor per CIK. |
+| [normalize/fundamentals.py](src/disruption_index/normalize/fundamentals.py) | DVI-002: tag-mapped extraction + coverage report. |
 
 Writing an adapter is one method:
 

@@ -12,6 +12,8 @@ from pathlib import Path
 
 from disruption_index.config import FactorConfig
 from disruption_index.ingest.store import RawStore
+from disruption_index.normalize.fundamentals import SOURCE as FUNDAMENTALS_SOURCE
+from disruption_index.normalize.fundamentals import run_fundamentals
 from disruption_index.paths import DataLayout
 
 
@@ -39,4 +41,7 @@ def run_normalize(factor: FactorConfig, layout: DataLayout) -> Path:
                     )
                     + "\n"
                 )
+
+    if FUNDAMENTALS_SOURCE in factor.sources:
+        run_fundamentals(factor, layout)
     return out
