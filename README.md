@@ -13,6 +13,7 @@ uv run dvi ingest   --factor ai_screen_work
 uv run dvi score    --factor ai_screen_work
 uv run dvi publish  --factor ai_screen_work   # -> data/processed/ai_screen_work/index_<date>.{csv,json}
 uv run dvi backtest --factor ai_screen_work
+uv run dvi sources && uv run dvi factors      # what is registered
 ```
 
 Live SEC sources need a contact address, per EDGAR's fair-access rules:
@@ -31,7 +32,7 @@ On OneDrive-synced checkouts, `export UV_LINK_MODE=copy` avoids uv hardlink erro
 src/disruption_index/
   ingest/     stage 1 — adapters, immutable raw store, cursors, polite HTTP
   normalize/  stage 2 — entity resolution (DVI-007); today: an index of what landed
-  score/      stage 3 — pillars F/R/I/X (DVI-008..013); today: null-scored stubs
+  score/      stage 3 — factor plugins + compositing engine; pillars land in DVI-009..013
   publish/    stage 4 — dated index snapshots (DVI-014)
   validate/   stage 5 — validation + thesis backtest (DVI-015/016)
 config/
@@ -62,6 +63,15 @@ data/                      raw/ (immutable) -> interim/ -> processed/; state/ ho
 | [ingest/prices.py](src/disruption_index/ingest/prices.py) | DVI-006: daily bars, Stooq free / Tiingo paid, one cursor per ticker. |
 | [normalize/prices.py](src/disruption_index/normalize/prices.py) | DVI-006: bars → close-to-close returns + gap report. |
 | [normalize/crosswalk.py](src/disruption_index/normalize/crosswalk.py) | DVI-007: CIK↔ticker↔SIC/NAICS↔SOC, fidelity tiers, unmatched report. |
+
+## Stage 3 — Score
+
+| Module | Role |
+| --- | --- |
+| [score/plugin.py](src/disruption_index/score/plugin.py) | DVI-008: `FactorPlugin` contract, registry, compositing + rank normalization. |
+| [score/factors/ai_screen_work.py](src/disruption_index/score/factors/ai_screen_work.py) | The v1 factor — the only code that knows what `ai_screen_work` means. |
+
+A new factor is a plugin module plus `config/factors/<name>.yaml`. Stages 2–5 never change.
 
 Writing an adapter is one method:
 

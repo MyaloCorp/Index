@@ -15,7 +15,7 @@ from pathlib import Path
 from disruption_index.config import PILLARS, FactorConfig
 from disruption_index.paths import DataLayout
 
-COLUMNS = ["ticker", "name", "segment", "V", *PILLARS, "observable", "status"]
+COLUMNS = ["ticker", "name", "segment", "V", *PILLARS, "observable", "fidelity", "status"]
 
 
 def run_publish(factor: FactorConfig, layout: DataLayout, as_of: date) -> list[Path]:
@@ -45,6 +45,7 @@ def run_publish(factor: FactorConfig, layout: DataLayout, as_of: date) -> list[P
                     "V": row.get("V"),
                     **{p: (row.get("pillars") or {}).get(p) for p in PILLARS},
                     "observable": row.get("observable"),
+                    "fidelity": row.get("fidelity"),
                     "status": row.get("status"),
                 }
             )

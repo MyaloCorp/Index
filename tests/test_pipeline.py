@@ -44,7 +44,8 @@ def test_stub_scores_are_null_not_invented(tmp_path: Path) -> None:
     for row in rows:
         assert row["V"] is None
         assert set(row["pillars"].values()) == {None}
-        assert row["status"] == "pending_pillars"
+        assert row["status"].startswith("missing:")  # which pillars, by name
+        assert set(row["pillar_status"]) == {"F", "R", "I", "X"}
 
 
 def test_normalize_indexes_what_ingest_landed(tmp_path: Path) -> None:

@@ -1,6 +1,7 @@
 # v1 factor. The thesis is the contract: everything below only confirms and ranks it.
 
 factor: ai_screen_work
+plugin: ai_screen_work # score/factors/<plugin>.py — the only factor-specific code
 title: Generative/agentic AI vs. screen-based digital labor
 
 thesis: >
@@ -83,10 +84,12 @@ exposure:
 pillars:
   # Composite V = weighted blend; weights are priors until the backtest earns better ones
   # (DVI-016 -> roadmap: backtest-learned weights).
+  # §5: I and F dominate (there is no short without a real trapped incumbent facing a
+  # real disruptor), R scales the bet, X amplifies it. Priors until DVI-016 earns better.
   weights:
-    F: 0.25 # Factor severity — how hard the disruptor hits this work
-    R: 0.30 # Revenue-at-risk — share of revenue that IS the automated task
-    I: 0.30 # Inability-to-co-opt — structural trap
+    I: 0.35 # Inability-to-co-opt — the structural trap
+    F: 0.30 # Factor severity — how hard the disruptor hits this work
+    R: 0.20 # Revenue-at-risk — share of revenue that IS the automated task
     X: 0.15 # Financial fragility — leverage, fixed cost, contract duration
   normalization: rank_percentile
   secular_vs_transient:

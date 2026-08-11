@@ -25,7 +25,7 @@ from disruption_index.ingest import AdapterContext, CursorStore, RawStore, regis
 from disruption_index.normalize import run_normalize
 from disruption_index.paths import DEFAULT_DATA_ROOT, DataLayout
 from disruption_index.publish import run_publish
-from disruption_index.score import run_score
+from disruption_index.score import available_factors, run_score
 from disruption_index.validate import run_backtest
 
 log = logging.getLogger("dvi")
@@ -56,6 +56,7 @@ def build_parser() -> argparse.ArgumentParser:
     stage("backtest", "score past snapshots against realised outcomes")
 
     sub.add_parser("sources", help="list registered ingest sources")
+    sub.add_parser("factors", help="list registered factor plugins")
     return parser
 
 
@@ -107,6 +108,10 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "sources":
         print("\n".join(registry.available()) or "(none registered)")
+        return 0
+
+    if args.command == "factors":
+        print("\n".join(available_factors()) or "(none registered)")
         return 0
 
     try:
