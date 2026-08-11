@@ -106,7 +106,7 @@ def test_v1_pillars_report_why_they_are_pending(tmp_path: Path) -> None:
     assert all(p.value is None for p in pillars.values())
     # With no normalized tables at all, the status names the missing input, not a stub.
     assert pillars["F"].status == "no_exposure_data"
-    assert pillars["R"].status == "no_revenue_data"
+    assert pillars["R"].status == "no_revenue_disclosure"
     assert pillars["I"].status == "no_evidence_corpus"
 
 
@@ -146,7 +146,9 @@ def test_v1_pillars_use_their_inputs_once_they_exist(tmp_path: Path) -> None:
     assert pillars["F"].status == "ok"
     assert pillars["F"].inputs["fidelity"] == "industry"
     assert pillars["F"].inputs["raw_severity"] == 0.9
-    assert pillars["R"].status == "no_revenue_data"
+    # R reads the same mix at industry fidelity: the one occupation is above threshold.
+    assert (pillars["R"].value, pillars["R"].status) == (1.0, "ok")
+    assert pillars["R"].inputs["fidelity"] == "industry"
 
 
 def test_observable_is_only_promised_when_the_data_supports_it(tmp_path: Path) -> None:

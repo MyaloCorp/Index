@@ -48,9 +48,14 @@ class ScoreRow:
     inputs: dict[str, Any] = field(default_factory=dict)
 
 
-def run_score(factor: FactorConfig, universe: Universe, layout: DataLayout) -> Path:
+def run_score(
+    factor: FactorConfig,
+    universe: Universe,
+    layout: DataLayout,
+    config_dir: str = "config",
+) -> Path:
     plugin = create_factor(factor)
-    ctx = ScoreContext(factor, universe, layout)
+    ctx = ScoreContext(factor, universe, layout, config_dir)
     normalization = str((factor.pillars or {}).get("normalization") or "none")
 
     computed: list[tuple[Any, dict[str, PillarResult]]] = [

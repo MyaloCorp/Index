@@ -12,6 +12,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from disruption_index.config import Company, FactorConfig
+from disruption_index.score.pillars.revenue_at_risk import revenue_at_risk
 from disruption_index.score.pillars.severity import factor_severity
 from disruption_index.score.plugin import (
     FactorPlugin,
@@ -49,11 +50,7 @@ class AiScreenWorkFactor(FactorPlugin):
             "F": self._severity(mix, exposure, evidence, fidelity),
             # R: the share of revenue that *is* the automatable task. Company totals are
             # not segments, so this stays pending until segment data exists (DVI-010).
-            "R": PillarResult(
-                None,
-                PENDING["R"] if "revenue" in metrics else "no_revenue_data",
-                inputs={"metrics_available": metrics, "core_task": company.core_task},
-            ),
+            "R": self._revenue_at_risk(company, ctx, mix, exposure, metrics),
             # I: can the firm resell the disruptor without eating its own billing unit?
             # Human-in-loop reviewed against the evidence corpus (DVI-011).
             "I": PillarResult(
@@ -95,6 +92,35 @@ class AiScreenWorkFactor(FactorPlugin):
             result.value,
             result.status,
             inputs={**result.inputs, "occupation_mix_rows": len(mix), "fidelity": fidelity},
+        )
+
+    def _revenue_at_risk(
+        self,
+        company: Company,
+        ctx: ScoreContext,
+        mix: list[dict[str, Any]],
+        exposure: list[dict[str, Any]],
+        metrics: list[str],
+    ) -> PillarResult:
+        """R: the share of revenue that *is* the automatable task, sharpest tier first."""
+        settings = {
+            "dataset": self.config.exposure.get("primary", ""),
+            **(self.config.pillars.get("revenue_at_risk") or {}),
+        }
+        result = revenue_at_risk(
+            mix,
+            exposure,
+            segments=ctx.segments_for(company.ticker),
+            config=settings,
+        )
+        return PillarResult(
+            result.value,
+            result.status,
+            inputs={
+                **result.inputs,
+                "metrics_available": metrics,
+                "core_task": company.core_task,
+            },
         )
 
     def observable(self, company: Company, ctx: ScoreContext) -> str | None:

@@ -98,6 +98,10 @@ pillars:
     # inside one quarter is a news cycle and is multiplied by hype_damping.
     trend_window_quarters: 8
     hype_damping: 0.5
+  revenue_at_risk:
+    # An occupation counts as "the automatable task" at or above this exposure percentile.
+    # A judgement, so it is config and it travels with every R score.
+    exposed_percentile: 0.7
   severity:
     # Below this share of the occupation mix matched to exposure scores, F is null rather
     # than a company-wide claim extrapolated from a fraction of the workforce.

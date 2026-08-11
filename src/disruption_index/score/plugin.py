@@ -49,12 +49,20 @@ class ScoreContext:
     factor cannot accidentally depend on a file layout that later moves.
     """
 
-    def __init__(self, factor: FactorConfig, universe: Universe, layout: DataLayout) -> None:
+    def __init__(
+        self,
+        factor: FactorConfig,
+        universe: Universe,
+        layout: DataLayout,
+        config_dir: Path | str = "config",
+    ) -> None:
         self.factor = factor
         self.universe = universe
         self.layout = layout
+        self.config_dir = Path(config_dir)
         self.interim = layout.interim / factor.name
         self._cache: dict[str, list[dict[str, Any]]] = {}
+        self._segments: dict[str, Any] | None = None
 
     def table(self, name: str) -> list[dict[str, Any]]:
         """A normalized JSONL table by name, e.g. `entities`, `exposure`, `fundamentals`."""
@@ -69,6 +77,20 @@ class ScoreContext:
 
     def rows_for(self, name: str, ticker: str, key: str = "ticker") -> list[dict[str, Any]]:
         return [row for row in self.table(name) if row.get(key) == ticker]
+
+    def segments_for(self, ticker: str) -> list[dict[str, Any]]:
+        """Reviewed segment disclosure, if an operator has mapped it.
+
+        XBRL company-facts is dimensionless (DVI-002), so segment revenue cannot be
+        derived automatically. It arrives as a reviewed file keyed by ticker, or not at
+        all — and "not at all" simply means R falls back to a coarser tier.
+        """
+        if self._segments is None:
+            path = Path(self.config_dir) / "segments" / f"{self.factor.name}.json"
+            payload = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+            self._segments = payload if isinstance(payload, dict) else {}
+        rows = self._segments.get(ticker) or []
+        return list(rows) if isinstance(rows, list) else []
 
 
 class FactorPlugin(ABC):
