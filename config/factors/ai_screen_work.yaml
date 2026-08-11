@@ -91,7 +91,13 @@ pillars:
     F: 0.30 # Factor severity — how hard the disruptor hits this work
     R: 0.20 # Revenue-at-risk — share of revenue that IS the automated task
     X: 0.15 # Financial fragility — leverage, fixed cost, contract duration
+  # Pillar-level normalization (applied before weighting).
   normalization: rank_percentile
+  # Composite normalization: `scale` keeps V comparable across runs, which the backtest
+  # needs. `rank_percentile`/`minmax` re-rank inside one run's universe and make V a
+  # statement about today's peers rather than about the company.
+  composite_normalization: scale
+  weights_status: prior_pending_backtest # DVI-016 may earn better ones
   secular_vs_transient:
     # Durable capability trend counts; hype spikes are damped (CLAUDE.md #4).
     # Persistence, not volume: evidence spread across quarters is secular; the same count

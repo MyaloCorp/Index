@@ -15,7 +15,7 @@ from pathlib import Path
 from disruption_index.config import PILLARS, FactorConfig
 from disruption_index.paths import DataLayout
 
-COLUMNS = ["ticker", "name", "segment", "V", *PILLARS, "observable", "fidelity", "status"]
+COLUMNS = ["rank", "ticker", "name", "segment", "V", *PILLARS, "observable", "fidelity", "status"]
 
 
 def run_publish(factor: FactorConfig, layout: DataLayout, as_of: date) -> list[Path]:
@@ -28,6 +28,8 @@ def run_publish(factor: FactorConfig, layout: DataLayout, as_of: date) -> list[P
     rows = [
         json.loads(line) for line in scores_path.read_text(encoding="utf-8").splitlines() if line
     ]
+    # Ranked output: most vulnerable first, unscored names last but still present.
+    rows.sort(key=lambda r: (r.get("rank") is None, r.get("rank") or 0, r["ticker"]))
     out_dir = layout.processed / factor.name
     out_dir.mkdir(parents=True, exist_ok=True)
     stamp = as_of.isoformat()
@@ -39,6 +41,7 @@ def run_publish(factor: FactorConfig, layout: DataLayout, as_of: date) -> list[P
         for row in rows:
             writer.writerow(
                 {
+                    "rank": row.get("rank"),
                     "ticker": row["ticker"],
                     "name": row["name"],
                     "segment": row.get("segment", ""),

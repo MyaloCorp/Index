@@ -200,7 +200,9 @@ def test_a_second_factor_scores_through_the_same_engine(tmp_path: Path) -> None:
     out = run_score(cfg, UNIVERSE, layout)
 
     rows = {r["ticker"]: r for r in (json.loads(x) for x in out.read_text().splitlines() if x)}
-    assert rows["TTEC"]["V"] == pytest.approx(0.8)
+    assert rows["TTEC"]["V"] == pytest.approx(80.0)  # 0-100 (DVI-013)
+    assert rows["TTEC"]["rank"] == 1
+    assert rows["TASK"]["rank"] == 2
     assert rows["TTEC"]["status"] == "ok"
     assert rows["TTEC"]["observable"] == "headcount_reduction"
     assert rows["TTEC"]["factor"] == "robot_warehouse"

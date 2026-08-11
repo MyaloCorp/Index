@@ -15,12 +15,12 @@ from typing import Any
 
 from disruption_index.config import PILLARS, FactorConfig, Universe
 from disruption_index.paths import DataLayout
+from disruption_index.score.composite import composite_index, weight_provenance
 from disruption_index.score.factors import ai_screen_work as _ai_screen_work  # noqa: F401
 from disruption_index.score.plugin import (
     PillarResult,
     ScoreContext,
     available_factors,
-    composite,
     create_factor,
     rank_percentile,
 )
@@ -40,7 +40,14 @@ class ScoreRow:
     pillar_status: dict[str, str]
     pillar_inputs: dict[str, Any]
     weights: dict[str, float]
+    contributions: dict[str, float | None]
+    """w x pillar — which pillar drove V, without recomputing anything."""
     V: float | None
+    """0-100. None when any pillar is missing."""
+    blend: float | None
+    """Pre-normalization weighted blend, so V stays explainable."""
+    rank: int | None
+    normalization: str
     status: str
     observable: str | None = None
     factor: str = ""
@@ -64,9 +71,14 @@ def run_score(
     if normalization == "rank_percentile":
         computed = _rank_normalise(computed)
 
+    composed = composite_index(
+        [(company.ticker, pillars) for company, pillars in computed],
+        factor.weights,
+        normalization=str((factor.pillars or {}).get("composite_normalization") or "scale"),
+    )
+
     rows: list[ScoreRow] = []
-    for company, pillars in computed:
-        value, status = composite(pillars, factor.weights)
+    for (company, pillars), composite_row in zip(computed, composed, strict=True):
         mix = ctx.rows_for("company_occupation_mix", company.ticker)
         rows.append(
             ScoreRow(
@@ -78,8 +90,12 @@ def run_score(
                 pillar_status={p: pillars[p].status for p in PILLARS},
                 pillar_inputs={p: pillars[p].inputs for p in PILLARS},
                 weights=factor.weights,
-                V=value,
-                status=status,
+                contributions=composite_row.contributions,
+                V=composite_row.V,
+                blend=composite_row.blend,
+                rank=composite_row.rank,
+                normalization=composite_row.normalization,
+                status=composite_row.status,
                 observable=plugin.observable(company, ctx),
                 factor=factor.name,
                 fidelity=mix[0]["fidelity"] if mix else None,
@@ -102,6 +118,14 @@ def run_score(
             + "\n",
             encoding="utf-8",
         )
+
+    (out_dir / "weights.json").write_text(
+        json.dumps(
+            weight_provenance(factor.weights, factor.pillars or {}), indent=2, sort_keys=True
+        )
+        + "\n",
+        encoding="utf-8",
+    )
 
     scored = sum(1 for row in rows if row.V is not None)
     log.info("%s: %d/%d companies fully scored", factor.name, scored, len(rows))
