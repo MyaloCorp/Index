@@ -15,6 +15,7 @@ from disruption_index.ingest.dataset import DatasetConfigError, DatasetRelease
 from disruption_index.ingest.http import PoliteClient
 from disruption_index.normalize.exposure import parse as parse_exposure
 from disruption_index.normalize.exposure import run_exposure
+from disruption_index.normalize.occupations import canonical
 
 FIXTURES = Path(__file__).parent / "fixtures" / "datasets"
 UA = "DVI research bot (ops@example.com)"
@@ -222,3 +223,51 @@ def test_run_exposure_writes_scores_and_coverage(
     assert {r["scheme"] for r in rows} == {"soc_2018"}
     (coverage,) = json.loads(coverage_path.read_text())
     assert coverage["occupations"] == 6 and coverage["skipped_rows"] == 1
+
+
+# ------------------------------------------------------- common occupation key (join)
+
+
+def test_occupation_codes_canonicalise_to_a_join_key() -> None:
+    assert canonical("43-4051.00", "onet_soc").join_key == "soc:43-4051"
+    assert canonical("434051", "soc_2018").join_key == "soc:43-4051"
+    assert canonical("43-4051", "soc_2010").join_key == "soc:43-4051"
+    assert canonical("2511", "isco_08").join_key == "isco:2511"
+    assert canonical("2511.0", "isco_08").code == "2511"
+
+
+def test_unknown_scheme_and_bad_codes_are_flagged_not_guessed() -> None:
+    assert canonical("43-4051", "martian_taxonomy").recognised is False
+    assert canonical("Customer Service Reps", "soc_2018").recognised is False
+    # The code survives unchanged — a silently "fixed" code joins to the wrong occupation.
+    assert canonical("Customer Service Reps", "soc_2018").code == "Customer Service Reps"
+
+
+def test_exposure_rows_carry_the_join_key_for_the_oes_join() -> None:
+    scores, _ = parse_exposure(
+        AIOE_CSV,
+        dataset="aioe",
+        version="2021.1",
+        scheme="soc_2018",
+        columns={"occupation_column": "SOC", "title_column": "Title", "score_column": "AIOE"},
+    )
+
+    csr = next(s for s in scores if s.occupation_code == "43-4051")
+    assert (csr.occupation_key, csr.occupation_family) == ("soc:43-4051", "soc")
+    assert csr.scheme == "soc_2018"  # the dataset's own scheme is kept for provenance
+
+
+def test_codes_that_do_not_fit_the_scheme_are_reported() -> None:
+    csv_bytes = b"SOC,Title,AIOE\nnot-a-code,Mystery Work,0.5\n43-4051,CSRs,1.4\n"
+
+    scores, coverage = parse_exposure(
+        csv_bytes,
+        dataset="aioe",
+        version="2021.1",
+        scheme="soc_2018",
+        columns={"occupation_column": "SOC", "title_column": "Title", "score_column": "AIOE"},
+    )
+
+    assert len(scores) == 2  # kept, with its score
+    assert coverage.unrecognised_codes == ("not-a-code",)
+    assert coverage.skipped_rows == 0  # it was not skipped, only flagged

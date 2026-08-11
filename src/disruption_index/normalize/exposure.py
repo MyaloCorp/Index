@@ -23,6 +23,7 @@ from typing import Any
 
 from disruption_index.config import FactorConfig
 from disruption_index.ingest.store import RawStore
+from disruption_index.normalize.occupations import canonical
 from disruption_index.paths import DataLayout
 
 log = logging.getLogger(__name__)
@@ -41,6 +42,10 @@ class ExposureScore:
     version: str
     scheme: str
     occupation_code: str
+    """As published by the dataset, unaltered."""
+    occupation_key: str
+    """Canonical join key, `soc:43-4051` / `isco:2511` — what DVI-005/007 join on."""
+    occupation_family: str
     occupation_title: str
     score: float
     percentile: float
@@ -54,7 +59,10 @@ class ExposureCoverage:
     scheme: str
     occupations: int
     skipped_rows: int
+    """Rows that produced no score at all."""
     reasons: dict[str, int]
+    unrecognised_codes: tuple[str, ...] = ()
+    """Scored rows whose occupation code does not fit the declared scheme (§12)."""
 
 
 def parse(
@@ -70,6 +78,7 @@ def parse(
     reader = csv.DictReader(io.StringIO(text), dialect=_dialect(text))
 
     parsed: list[tuple[str, str, float]] = []
+    unrecognised: list[str] = []
     reasons: dict[str, int] = {}
 
     def skip(reason: str) -> None:
@@ -88,6 +97,11 @@ def parse(
             # would read as "this work is not exposed", which is a claim we cannot make.
             skip("non_numeric_score")
             continue
+        if not canonical(code, scheme).recognised:
+            # Kept, not dropped: an unrecognised code still carries a score, and DVI-007
+            # needs to see it in the unmatched report rather than have it vanish.
+            unrecognised.append(code)
+            skip("unrecognised_occupation_code")
         parsed.append((code, (row.get(cols["title_column"]) or "").strip(), score))
 
     scores = _with_percentiles(parsed, dataset=dataset, version=version, scheme=scheme)
@@ -96,7 +110,8 @@ def parse(
         version=version,
         scheme=scheme,
         occupations=len(scores),
-        skipped_rows=sum(reasons.values()),
+        unrecognised_codes=tuple(sorted(set(unrecognised))),
+        skipped_rows=sum(reasons.values()) - len(unrecognised),
         reasons=reasons,
     )
     if reasons:
@@ -112,12 +127,15 @@ def _with_percentiles(
     ordered = sorted(rows, key=lambda r: r[2])
     denominator = max(len(ordered) - 1, 1)
     ranks = {code: i / denominator for i, (code, _, _) in enumerate(ordered)}
+    keys = {code: canonical(code, scheme) for code, _, _ in rows}
     return [
         ExposureScore(
             dataset=dataset,
             version=version,
             scheme=scheme,
             occupation_code=code,
+            occupation_key=keys[code].join_key,
+            occupation_family=keys[code].family,
             occupation_title=title,
             score=score,
             percentile=round(ranks[code], 6),
