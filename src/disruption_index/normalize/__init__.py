@@ -20,6 +20,8 @@ from disruption_index.normalize.fundamentals import SOURCE as FUNDAMENTALS_SOURC
 from disruption_index.normalize.fundamentals import run_fundamentals
 from disruption_index.normalize.industry_mix import SOURCE as INDUSTRY_MIX_SOURCE
 from disruption_index.normalize.industry_mix import run_industry_mix
+from disruption_index.normalize.prices import SOURCE as PRICES_SOURCE
+from disruption_index.normalize.prices import run_prices
 from disruption_index.paths import DataLayout
 
 
@@ -56,4 +58,6 @@ def run_normalize(factor: FactorConfig, layout: DataLayout) -> Path:
         run_exposure(factor, layout)
     if INDUSTRY_MIX_SOURCE in factor.sources:
         run_industry_mix(factor, layout)
+    if PRICES_SOURCE in factor.sources:
+        run_prices(factor, layout)
     return out

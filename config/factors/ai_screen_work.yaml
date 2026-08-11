@@ -21,6 +21,14 @@ sources:
   - fixture # offline reference source; keeps CI network-free
   - sec_companyfacts # DVI-002 fundamentals (needs DVI_USER_AGENT)
   - sec_fulltext # DVI-003 qualitative evidence (needs DVI_USER_AGENT)
+  - prices # DVI-006 daily bars for the backtest
+
+# DVI-006. Free default; `tiingo` is the paid accelerant behind the same interface and
+# reads TIINGO_API_KEY from the environment. Swapping providers is this line only.
+prices:
+  provider: stooq
+  start: "2015-01-01"
+  market_suffix: us
 
 exposure:
   primary: aioe # which dataset the F pillar leads with; others are cross-checks

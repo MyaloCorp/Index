@@ -59,6 +59,8 @@ data/                      raw/ (immutable) -> interim/ -> processed/; state/ ho
 | [normalize/exposure.py](src/disruption_index/normalize/exposure.py) | DVI-004: scores + within-dataset percentiles. |
 | [ingest/bls_oes.py](src/disruption_index/ingest/bls_oes.py) | DVI-005: BLS OES industry-occupation matrix release. |
 | [normalize/industry_mix.py](src/disruption_index/normalize/industry_mix.py) | DVI-005: industry → occupation weights + suppression report. |
+| [ingest/prices.py](src/disruption_index/ingest/prices.py) | DVI-006: daily bars, Stooq free / Tiingo paid, one cursor per ticker. |
+| [normalize/prices.py](src/disruption_index/normalize/prices.py) | DVI-006: bars → close-to-close returns + gap report. |
 
 Writing an adapter is one method:
 
