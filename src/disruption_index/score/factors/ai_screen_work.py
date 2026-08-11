@@ -12,6 +12,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from disruption_index.config import Company, FactorConfig
+from disruption_index.score.pillars.inability import inability, parse_reviews, review_queue
 from disruption_index.score.pillars.revenue_at_risk import revenue_at_risk
 from disruption_index.score.pillars.severity import factor_severity
 from disruption_index.score.plugin import (
@@ -34,6 +35,8 @@ class AiScreenWorkFactor(FactorPlugin):
 
     def __init__(self, config: FactorConfig) -> None:
         self.config = config
+        self.review_queue: list[dict[str, Any]] = []
+        """Filled as pillars are computed; the engine writes it out for reviewers."""
 
     def pillars(self, company: Company, ctx: ScoreContext) -> Mapping[str, PillarResult]:
         mix = ctx.rows_for("company_occupation_mix", company.ticker)
@@ -53,15 +56,7 @@ class AiScreenWorkFactor(FactorPlugin):
             "R": self._revenue_at_risk(company, ctx, mix, exposure, metrics),
             # I: can the firm resell the disruptor without eating its own billing unit?
             # Human-in-loop reviewed against the evidence corpus (DVI-011).
-            "I": PillarResult(
-                None,
-                PENDING["I"] if evidence else "no_evidence_corpus",
-                inputs={
-                    "evidence_snippets": sum(1 for row in evidence if row.get("snippet")),
-                    "evidence_references": sum(1 for row in evidence if not row.get("snippet")),
-                    "segment": company.segment,
-                },
-            ),
+            "I": self._inability(company, ctx, evidence),
             # X: how long the balance sheet absorbs the hit (DVI-012).
             "X": PillarResult(
                 None,
@@ -121,6 +116,25 @@ class AiScreenWorkFactor(FactorPlugin):
                 "metrics_available": metrics,
                 "core_task": company.core_task,
             },
+        )
+
+    def _inability(
+        self, company: Company, ctx: ScoreContext, evidence: list[dict[str, Any]]
+    ) -> PillarResult:
+        """I: the trapped-incumbent test. Machine proposes, a logged human decides."""
+        if not evidence:
+            return PillarResult(None, "no_evidence_corpus", inputs={"segment": company.segment})
+        result = inability(
+            company.ticker,
+            evidence,
+            parse_reviews(ctx.reviews()),
+            config=self.config.pillars.get("inability") or {},
+        )
+        self.review_queue.append(review_queue(company.ticker, evidence, result))
+        return PillarResult(
+            result.value,
+            result.status,
+            inputs={**result.inputs, "segment": company.segment},
         )
 
     def observable(self, company: Company, ctx: ScoreContext) -> str | None:

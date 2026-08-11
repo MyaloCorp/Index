@@ -63,6 +63,7 @@ class ScoreContext:
         self.interim = layout.interim / factor.name
         self._cache: dict[str, list[dict[str, Any]]] = {}
         self._segments: dict[str, Any] | None = None
+        self._reviews: Any | None = None
 
     def table(self, name: str) -> list[dict[str, Any]]:
         """A normalized JSONL table by name, e.g. `entities`, `exposure`, `fundamentals`."""
@@ -91,6 +92,13 @@ class ScoreContext:
             self._segments = payload if isinstance(payload, dict) else {}
         rows = self._segments.get(ticker) or []
         return list(rows) if isinstance(rows, list) else []
+
+    def reviews(self) -> Any:
+        """The human-review decision log for this factor (DVI-011), if one exists."""
+        if self._reviews is None:
+            path = Path(self.config_dir) / "reviews" / f"{self.factor.name}_i.json"
+            self._reviews = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+        return self._reviews
 
 
 class FactorPlugin(ABC):

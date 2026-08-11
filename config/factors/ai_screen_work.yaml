@@ -98,6 +98,27 @@ pillars:
     # inside one quarter is a news cycle and is multiplied by hype_damping.
     trend_window_quarters: 8
     hype_damping: 0.5
+  inability:
+    # Trapped-incumbent language vs resell-capable language. The machine only proposes;
+    # config/reviews/ai_screen_work_i.json holds the human decisions that become I.
+    trap_markers:
+      - "per seat"
+      - "seat-based"
+      - "per agent"
+      - "billable hour"
+      - "headcount"
+      - "full-time equivalent"
+      - "labor arbitrage"
+      - "staffing"
+      - "per ticket"
+    resell_markers:
+      - "software license"
+      - "platform revenue"
+      - "subscription"
+      - "outcome-based pricing"
+      - "productivity tool"
+      - "resell"
+      - "saas"
   revenue_at_risk:
     # An occupation counts as "the automatable task" at or above this exposure percentile.
     # A judgement, so it is config and it travels with every R score.

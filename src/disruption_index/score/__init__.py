@@ -93,6 +93,16 @@ def run_score(
         for row in sorted(rows, key=lambda r: r.ticker):
             fh.write(json.dumps(asdict(row), sort_keys=True, separators=(",", ":")) + "\n")
 
+    queue = getattr(plugin, "review_queue", None)
+    if queue:
+        # A pillar that needs a human is only honest if the human is actually given the
+        # evidence. The queue is regenerated every run, so it never drifts from the data.
+        (out_dir / "i_review_queue.json").write_text(
+            json.dumps(sorted(queue, key=lambda q: str(q["ticker"])), indent=2, sort_keys=True)
+            + "\n",
+            encoding="utf-8",
+        )
+
     scored = sum(1 for row in rows if row.V is not None)
     log.info("%s: %d/%d companies fully scored", factor.name, scored, len(rows))
     return out
