@@ -30,6 +30,13 @@ prices:
   start: "2015-01-01"
   market_suffix: us
 
+# DVI-007. Both are optional operator-supplied files, resolved relative to config/.
+# Nothing is shipped: a guessed SIC->NAICS row maps a company to the wrong industry, and a
+# wrong industry is a wrong F score. Absent, companies with no `naics:` land in unmatched.
+crosswalks:
+  sic_naics: "" # CSV with columns: sic,naics
+  occupation_mix_overrides: "" # JSON {ticker: {workforce|segment: {soc_code: weight}}}
+
 exposure:
   primary: aioe # which dataset the F pillar leads with; others are cross-checks
   occupation_scheme: soc_2018

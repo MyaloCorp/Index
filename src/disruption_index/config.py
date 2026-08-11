@@ -28,6 +28,8 @@ class Company:
     segment: str = ""
     core_task: str = ""
     cik: str | None = None
+    naics: str | None = None
+    """Operator-verified industry code. Beats any table lookup in the crosswalk (DVI-007)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -82,6 +84,7 @@ def load_universe(config_dir: Path | str = DEFAULT_CONFIG_DIR) -> Universe:
                 segment=row.get("segment", ""),
                 core_task=row["core_task"],
                 cik=str(row["cik"]).zfill(10) if row.get("cik") else None,
+                naics=str(row["naics"]).strip() if row.get("naics") else None,
             )
         )
     return Universe(companies=tuple(companies), filters=data.get("filters") or {})

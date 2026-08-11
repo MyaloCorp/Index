@@ -74,8 +74,10 @@ def test_fundamentals_land_stamped_with_accession_and_period(
 
     report = run_ingest(adapter, store, cursors, now=frozen_now)
 
-    assert report.written == 1
-    (entry,) = list(store.entries())
+    # Two records per company: the submissions document (SIC + filing history, which
+    # DVI-007 resolves industry from) and the company-facts document itself.
+    assert report.written == 2
+    entry = next(e for e in store.entries() if e.meta["kind"] == "companyfacts")
     assert entry.record_id == "CIK0001013880"
     assert entry.meta["accession"] == "0001013880-25-000031"  # provenance (§10)
     assert entry.meta["filed"] == "2025-08-06"
@@ -127,13 +129,14 @@ def test_new_filing_advances_the_cursor_and_refetches(
 
     report = run_ingest(make_adapter(edgar, fake_sleep, tick_clock), store, cursors, now=frozen_now)
 
-    assert report.fetched == 1
+    assert report.fetched == 2
     assert edgar.companyfacts_calls == 1
     key = "sec_companyfacts__0001013880"
     assert cursors.load(key).value == "2025-11-05|0001013880-25-000044"
-    # Same bytes from the endpoint => deduplicated, no second blob.
-    assert report.deduplicated == 1
-    assert len({e.digest for e in store.entries()}) == 1
+    # The submissions document changed (it now lists the new filing) so it is stored
+    # again; company-facts came back byte-identical and was deduplicated.
+    assert (report.written, report.deduplicated) == (1, 1)
+    assert len({e.digest for e in store.entries()}) == 3
 
 
 def test_each_company_keeps_its_own_cursor(
@@ -197,7 +200,7 @@ def test_a_broken_partition_does_not_lose_the_others(
 
     report = run_ingest(adapter, store_factory("sec_companyfacts"), cursors, now=frozen_now)
 
-    assert report.written == 1
+    assert report.written == 2  # submissions + company-facts for the healthy CIK
     assert report.failures == ("0001829864",)
 
 

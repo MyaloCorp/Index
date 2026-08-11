@@ -120,7 +120,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "score":
         universe = load_universe(args.config_dir)
-        raw_index = run_normalize(factor, layout)
+        raw_index = run_normalize(factor, layout, universe, args.config_dir)
         scores = run_score(factor, universe, layout)
         n = len(universe.companies)
         print(f"{factor.name}: normalized -> {raw_index}, scored {n} -> {scores}")

@@ -10,8 +10,9 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from disruption_index.config import FactorConfig
+from disruption_index.config import FactorConfig, Universe
 from disruption_index.ingest.store import RawStore
+from disruption_index.normalize.crosswalk import run_crosswalk
 from disruption_index.normalize.evidence import SOURCE as EVIDENCE_SOURCE
 from disruption_index.normalize.evidence import run_evidence
 from disruption_index.normalize.exposure import SOURCE as EXPOSURE_SOURCE
@@ -25,7 +26,12 @@ from disruption_index.normalize.prices import run_prices
 from disruption_index.paths import DataLayout
 
 
-def run_normalize(factor: FactorConfig, layout: DataLayout) -> Path:
+def run_normalize(
+    factor: FactorConfig,
+    layout: DataLayout,
+    universe: Universe | None = None,
+    config_dir: str = "config",
+) -> Path:
     out_dir = layout.interim / factor.name
     out_dir.mkdir(parents=True, exist_ok=True)
     out = out_dir / "raw_index.jsonl"
@@ -60,4 +66,8 @@ def run_normalize(factor: FactorConfig, layout: DataLayout) -> Path:
         run_industry_mix(factor, layout)
     if PRICES_SOURCE in factor.sources:
         run_prices(factor, layout)
+
+    # Last: entity resolution reads what the parsers above produced (DVI-007).
+    if universe is not None:
+        run_crosswalk(factor, universe, layout, config_dir)
     return out
