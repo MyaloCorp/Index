@@ -12,6 +12,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from disruption_index.config import Company, FactorConfig
+from disruption_index.score.pillars.fragility import fragility
 from disruption_index.score.pillars.inability import inability, parse_reviews, review_queue
 from disruption_index.score.pillars.revenue_at_risk import revenue_at_risk
 from disruption_index.score.pillars.severity import factor_severity
@@ -21,13 +22,6 @@ from disruption_index.score.plugin import (
     ScoreContext,
     register_factor,
 )
-
-PENDING = {
-    "F": "pending_implementation:DVI-009",
-    "R": "pending_implementation:DVI-010",
-    "I": "pending_implementation:DVI-011",
-    "X": "pending_implementation:DVI-012",
-}
 
 
 class AiScreenWorkFactor(FactorPlugin):
@@ -58,13 +52,7 @@ class AiScreenWorkFactor(FactorPlugin):
             # Human-in-loop reviewed against the evidence corpus (DVI-011).
             "I": self._inability(company, ctx, evidence),
             # X: how long the balance sheet absorbs the hit (DVI-012).
-            "X": PillarResult(
-                None,
-                PENDING["X"]
-                if {"long_term_debt", "assets"} <= set(metrics)
-                else "no_balance_sheet",
-                inputs={"metrics_available": metrics},
-            ),
+            "X": self._fragility(company, ctx, fundamentals, metrics),
         }
 
     def _severity(
@@ -135,6 +123,23 @@ class AiScreenWorkFactor(FactorPlugin):
             result.value,
             result.status,
             inputs={**result.inputs, "segment": company.segment},
+        )
+
+    def _fragility(
+        self,
+        company: Company,
+        ctx: ScoreContext,
+        fundamentals: list[dict[str, Any]],
+        metrics: list[str],
+    ) -> PillarResult:
+        """X: how hard the revenue hit lands, compounded across fragilities."""
+        result = fragility(
+            fundamentals,
+            disclosure=ctx.disclosure_for(company.ticker),
+            config=self.config.pillars.get("fragility") or {},
+        )
+        return PillarResult(
+            result.value, result.status, inputs={**result.inputs, "metrics_available": metrics}
         )
 
     def observable(self, company: Company, ctx: ScoreContext) -> str | None:

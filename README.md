@@ -70,6 +70,15 @@ data/                      raw/ (immutable) -> interim/ -> processed/; state/ ho
 | --- | --- |
 | [score/plugin.py](src/disruption_index/score/plugin.py) | DVI-008: `FactorPlugin` contract, registry, compositing + rank normalization. |
 | [score/factors/ai_screen_work.py](src/disruption_index/score/factors/ai_screen_work.py) | The v1 factor — the only code that knows what `ai_screen_work` means. |
+| [score/pillars/severity.py](src/disruption_index/score/pillars/severity.py) | DVI-009 `F`: exposure × mix, damped by secular-vs-transient. |
+| [score/pillars/revenue_at_risk.py](src/disruption_index/score/pillars/revenue_at_risk.py) | DVI-010 `R`: exposed revenue share, sharpest tier wins. |
+| [score/pillars/inability.py](src/disruption_index/score/pillars/inability.py) | DVI-011 `I`: trapped-incumbent test, human-in-loop. |
+| [score/pillars/fragility.py](src/disruption_index/score/pillars/fragility.py) | DVI-012 `X`: compounding fragility, downside amplifier. |
+
+Human input lives in `config/`, versioned like everything else: `reviews/<factor>_i.json`
+(the I decision log), `segments/<factor>.json` (segment revenue), `disclosure/<factor>.json`
+(customer concentration, contract duration). Each score run regenerates
+`data/interim/<factor>/i_review_queue.json` with the candidate score and the passages behind it.
 
 A new factor is a plugin module plus `config/factors/<name>.yaml`. Stages 2–5 never change.
 

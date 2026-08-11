@@ -26,7 +26,9 @@ TRAPPED = [
         "filed": "2025-08-06",
         "section": "risk_factors",
         "url": "https://www.sec.gov/x.htm",
-        "snippet": "We bill clients per seat and per agent hour; headcount is our unit of delivery.",
+        "snippet": (
+            "We bill clients per seat and per agent hour; headcount is our unit of delivery."
+        ),
     }
 ]
 RESELL_CAPABLE = [
@@ -149,7 +151,9 @@ def test_resell_capable_company_in_an_exposed_industry_can_be_scored_low() -> No
                 {
                     "ticker": "SOFT",
                     "score": 0.1,
-                    "rationale": "Sells the automation as licensed software; adoption grows revenue.",
+                    "rationale": (
+                        "Sells the automation as licensed software; adoption grows revenue."
+                    ),
                     "reviewer": "ms",
                     "reviewed_at": "2026-02-01",
                 }

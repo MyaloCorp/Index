@@ -64,6 +64,7 @@ class ScoreContext:
         self._cache: dict[str, list[dict[str, Any]]] = {}
         self._segments: dict[str, Any] | None = None
         self._reviews: Any | None = None
+        self._disclosure: dict[str, Any] | None = None
 
     def table(self, name: str) -> list[dict[str, Any]]:
         """A normalized JSONL table by name, e.g. `entities`, `exposure`, `fundamentals`."""
@@ -92,6 +93,19 @@ class ScoreContext:
             self._segments = payload if isinstance(payload, dict) else {}
         rows = self._segments.get(ticker) or []
         return list(rows) if isinstance(rows, list) else []
+
+    def disclosure_for(self, ticker: str) -> dict[str, Any]:
+        """Reviewed non-XBRL disclosure (customer concentration, contract duration).
+
+        These are read out of filings by a human because no XBRL concept carries them.
+        Absent means unknown — never a comfortable default.
+        """
+        if self._disclosure is None:
+            path = Path(self.config_dir) / "disclosure" / f"{self.factor.name}.json"
+            payload = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+            self._disclosure = payload if isinstance(payload, dict) else {}
+        row = self._disclosure.get(ticker) or {}
+        return dict(row) if isinstance(row, dict) else {}
 
     def reviews(self) -> Any:
         """The human-review decision log for this factor (DVI-011), if one exists."""

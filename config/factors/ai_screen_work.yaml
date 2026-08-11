@@ -98,6 +98,18 @@ pillars:
     # inside one quarter is a news cycle and is multiplied by hype_damping.
     trend_window_quarters: 8
     hype_damping: 0.5
+  fragility:
+    # Half-points, not caps: a ratio at its half-point scores 0.5 on that axis and the
+    # curve saturates smoothly above, so badly-levered firms stay distinguishable.
+    # contract_duration is inverted: a long backlog is protection, quarterly renewal is
+    # exposure. Concentration and duration come from config/disclosure/<factor>.json --
+    # no XBRL concept carries them, so absent means unknown, never "not concentrated".
+    min_components: 2
+    half_points:
+      operating_leverage: 0.60 # (SG&A + PP&E + lease liability) / revenue
+      debt_leverage: 0.60 # total debt / assets
+      customer_concentration: 0.50 # top-customer share of revenue
+      contract_duration: 24.0 # months of contracted revenue
   inability:
     # Trapped-incumbent language vs resell-capable language. The machine only proposes;
     # config/reviews/ai_screen_work_i.json holds the human decisions that become I.
