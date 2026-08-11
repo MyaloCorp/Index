@@ -1,0 +1,28 @@
+{
+  "took": 12,
+  "hits": {
+    "total": {"value": 2, "relation": "eq"},
+    "hits": [
+      {
+        "_id": "0001013880-25-000031:fixture10q.htm",
+        "_source": {
+          "ciks": ["0001013880"],
+          "display_names": ["FIXTURE CX HOLDINGS, INC.  (TTEC)"],
+          "file_date": "2025-08-06",
+          "file_type": "10-Q",
+          "root_form": "10-Q"
+        }
+      },
+      {
+        "_id": "0001013880-25-000009:fixture10k.htm",
+        "_source": {
+          "ciks": ["0001013880"],
+          "display_names": ["FIXTURE CX HOLDINGS, INC.  (TTEC)"],
+          "file_date": "2025-02-27",
+          "file_type": "10-K",
+          "root_form": "10-K"
+        }
+      }
+    ]
+  }
+}
