@@ -94,8 +94,14 @@ pillars:
   normalization: rank_percentile
   secular_vs_transient:
     # Durable capability trend counts; hype spikes are damped (CLAUDE.md #4).
+    # Persistence, not volume: evidence spread across quarters is secular; the same count
+    # inside one quarter is a news cycle and is multiplied by hype_damping.
     trend_window_quarters: 8
     hype_damping: 0.5
+  severity:
+    # Below this share of the occupation mix matched to exposure scores, F is null rather
+    # than a company-wide claim extrapolated from a fraction of the workforce.
+    min_coverage: 0.5
 
 # Qualitative evidence pulled by the EDGAR full-text adapter (DVI-003). Data-driven on
 # purpose: tuning the search must never mean editing the adapter.
@@ -116,6 +122,20 @@ evidence:
     - "attrition"
     - "labor arbitrage"
   forms: ["10-K", "10-Q", "20-F"]
+  # Leading-indicator discipline (CLAUDE.md #5): only `impact` evidence can carry F.
+  # A benchmark headline is `capability` — real, but not adoption.
+  signal_classes:
+    impact:
+      - "headcount reduction"
+      - "attrition"
+      - "automation"
+      - "pricing pressure"
+      - "outcome-based pricing"
+      - "seat-based"
+      - "labor arbitrage"
+    capability:
+      - "artificial intelligence"
+      - "generative AI"
   snippet_context_chars: 600
   max_hits_per_company: 50
   # Fetch the matched filing itself. Off = hit lists only (cheap, no snippets to review).

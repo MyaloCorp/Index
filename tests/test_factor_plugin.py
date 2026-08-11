@@ -110,25 +110,43 @@ def test_v1_pillars_report_why_they_are_pending(tmp_path: Path) -> None:
     assert pillars["I"].status == "no_evidence_corpus"
 
 
-def test_v1_pillars_flip_to_pending_once_inputs_exist(tmp_path: Path) -> None:
+def test_v1_pillars_use_their_inputs_once_they_exist(tmp_path: Path) -> None:
     layout = DataLayout.at(tmp_path)
     interim = layout.interim / "ai_screen_work"
     interim.mkdir(parents=True)
     (interim / "company_occupation_mix.jsonl").write_text(
-        json.dumps({"ticker": "TTEC", "occupation_key": "soc:43-4051", "fidelity": "industry"})
+        json.dumps(
+            {
+                "ticker": "TTEC",
+                "occupation_key": "soc:43-4051",
+                "weight": 1.0,
+                "fidelity": "industry",
+            }
+        )
         + "\n",
         encoding="utf-8",
     )
     (interim / "exposure.jsonl").write_text(
-        json.dumps({"dataset": "aioe", "occupation_key": "soc:43-4051"}) + "\n", encoding="utf-8"
+        json.dumps(
+            {
+                "dataset": "aioe",
+                "version": "2021.1",
+                "occupation_key": "soc:43-4051",
+                "percentile": 0.9,
+            }
+        )
+        + "\n",
+        encoding="utf-8",
     )
     plugin = create_factor(config())
 
     pillars = plugin.pillars(UNIVERSE.companies[0], ScoreContext(config(), UNIVERSE, layout))
 
-    assert pillars["F"].status == "pending_implementation:DVI-009"
+    # F is computed now (DVI-009); the others still name the input they are waiting on.
+    assert pillars["F"].status == "ok"
     assert pillars["F"].inputs["fidelity"] == "industry"
-    assert pillars["F"].inputs["exposure_datasets"] == ["aioe"]
+    assert pillars["F"].inputs["raw_severity"] == 0.9
+    assert pillars["R"].status == "no_revenue_data"
 
 
 def test_observable_is_only_promised_when_the_data_supports_it(tmp_path: Path) -> None:

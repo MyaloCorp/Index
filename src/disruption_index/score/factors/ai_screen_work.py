@@ -9,8 +9,10 @@ DVI-009..012 implement them — an honest skeleton beats four invented numbers, 
 from __future__ import annotations
 
 from collections.abc import Mapping
+from typing import Any
 
 from disruption_index.config import Company, FactorConfig
+from disruption_index.score.pillars.severity import factor_severity
 from disruption_index.score.plugin import (
     FactorPlugin,
     PillarResult,
@@ -44,15 +46,7 @@ class AiScreenWorkFactor(FactorPlugin):
         return {
             # F: occupation exposure x this company's occupation mix, split into secular
             # trend vs. transient hype (DVI-009).
-            "F": PillarResult(
-                None,
-                PENDING["F"] if mix and exposure else "no_exposure_data",
-                inputs={
-                    "occupation_mix_rows": len(mix),
-                    "fidelity": fidelity,
-                    "exposure_datasets": sorted({row["dataset"] for row in exposure}),
-                },
-            ),
+            "F": self._severity(mix, exposure, evidence, fidelity),
             # R: the share of revenue that *is* the automatable task. Company totals are
             # not segments, so this stays pending until segment data exists (DVI-010).
             "R": PillarResult(
@@ -80,6 +74,28 @@ class AiScreenWorkFactor(FactorPlugin):
                 inputs={"metrics_available": metrics},
             ),
         }
+
+    def _severity(
+        self,
+        mix: list[dict[str, Any]],
+        exposure: list[dict[str, Any]],
+        evidence: list[dict[str, Any]],
+        fidelity: str | None,
+    ) -> PillarResult:
+        """F: occupation exposure x this company's mix, discounted secular-vs-transient."""
+        settings = {
+            "dataset": self.config.exposure.get("primary", ""),
+            **(self.config.pillars.get("secular_vs_transient") or {}),
+            **(self.config.pillars.get("severity") or {}),
+        }
+        if self.config.evidence.get("signal_classes"):
+            settings["signal_classes"] = self.config.evidence["signal_classes"]
+        result = factor_severity(mix, exposure, evidence, config=settings)
+        return PillarResult(
+            result.value,
+            result.status,
+            inputs={**result.inputs, "occupation_mix_rows": len(mix), "fidelity": fidelity},
+        )
 
     def observable(self, company: Company, ctx: ScoreContext) -> str | None:
         """Pick the observable this company can actually be falsified on, today.
