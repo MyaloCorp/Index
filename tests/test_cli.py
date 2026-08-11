@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -67,3 +68,37 @@ def test_ingest_defaults_to_the_factors_configured_sources(tmp_path: Path, capsy
     assert "fixture: written=3" in captured.out  # the offline source still ran
     assert "sec_companyfacts: FAILED" in captured.err
     assert "user_agent" in captured.err
+
+
+def test_ingest_report_names_the_tickers_that_changed(tmp_path: Path, capsys) -> None:
+    """A scheduled job needs to know what moved, not just that something did."""
+    report = tmp_path / "ingest-report.json"
+
+    main(ingest_argv(tmp_path, "--report", str(report)))
+    capsys.readouterr()
+
+    payload = json.loads(report.read_text(encoding="utf-8"))
+    assert payload["factor"] == "ai_screen_work"
+    assert payload["sources"][0]["written"] == 3
+    # The fixture source carries no ticker, so "touched" is honestly empty rather than
+    # guessing which companies a record belongs to.
+    assert payload["touched"] == []
+
+
+def test_score_only_narrows_the_universe(tmp_path: Path, capsys) -> None:
+    main(ingest_argv(tmp_path))
+    capsys.readouterr()
+
+    argv = [
+        "--data-root",
+        str(tmp_path),
+        "--config-dir",
+        str(REPO_CONFIG),
+        "score",
+        "--factor",
+        "ai_screen_work",
+        "--only",
+        "ttec,task",
+    ]
+    assert main(argv) == 0
+    assert "scored 2" in capsys.readouterr().out

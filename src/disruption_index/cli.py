@@ -8,10 +8,13 @@ with the pipeline is these four verbs.
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 import sys
+from dataclasses import replace
 from datetime import date
 from pathlib import Path
+from typing import Any
 
 from disruption_index import __version__
 from disruption_index.config import (
@@ -49,8 +52,17 @@ def build_parser() -> argparse.ArgumentParser:
     ingest.add_argument("--limit", type=int, default=None)
     ingest.add_argument("--reset-cursor", action="store_true", help="force a full backfill")
     ingest.add_argument("--dry-run", action="store_true")
+    ingest.add_argument(
+        "--report",
+        help="write a machine-readable summary (touched tickers, counts) for a scheduled job",
+    )
 
-    stage("score", "normalize + score the universe into data/interim/")
+    scored = stage("score", "normalize + score the universe into data/interim/")
+    scored.add_argument(
+        "--only",
+        help="comma-separated tickers (ad-hoc reruns). NOTE: cross-sectional normalization "
+        "means a partial score is not a publishable ranking",
+    )
     published = stage("publish", "write a dated index snapshot to data/processed/")
     published.add_argument("--as-of", default=date.today().isoformat())
     published.add_argument(
@@ -79,6 +91,7 @@ def _cmd_ingest(args: argparse.Namespace, factor: FactorConfig, layout: DataLayo
         cache_dir=layout.cache,
     )
     failed_sources = 0
+    reports: list[dict[str, Any]] = []
     for slug in slugs:
         try:
             adapter = registry.create(slug, ctx)
@@ -97,10 +110,30 @@ def _cmd_ingest(args: argparse.Namespace, factor: FactorConfig, layout: DataLayo
             log.error("%s: %s", slug, exc)
             print(f"{slug}: FAILED ({exc})", file=sys.stderr)
             continue
+        reports.append(
+            {
+                "source": report.source,
+                "written": report.written,
+                "deduplicated": report.deduplicated,
+                "failures": list(report.failures),
+                "touched": list(report.touched),
+            }
+        )
         failed = f" failed={len(report.failures)}" if report.failures else ""
         print(
             f"{report.source}: written={report.written} deduped={report.deduplicated} "
             f"stale={report.skipped_stale} cursor={report.cursor_after}{failed}"
+        )
+    if args.report:
+        touched = sorted({ticker for r in reports for ticker in r["touched"]})
+        Path(args.report).write_text(
+            json.dumps(
+                {"factor": factor.name, "sources": reports, "touched": touched},
+                indent=2,
+                sort_keys=True,
+            )
+            + "\n",
+            encoding="utf-8",
         )
     return 1 if failed_sources else 0
 
@@ -132,6 +165,15 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "score":
         universe = load_universe(args.config_dir)
+        if args.only:
+            wanted = {t.strip().upper() for t in args.only.split(",") if t.strip()}
+            universe = replace(
+                universe, companies=tuple(c for c in universe.companies if c.ticker in wanted)
+            )
+            log.warning(
+                "scoring %d of the universe; a partial score is not a publishable ranking",
+                len(universe.companies),
+            )
         raw_index = run_normalize(factor, layout, universe, args.config_dir)
         scores = run_score(factor, universe, layout, args.config_dir)
         n = len(universe.companies)

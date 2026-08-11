@@ -34,6 +34,8 @@ class IngestReport:
     partitions: int = 1
     failures: tuple[str, ...] = ()
     """Partitions that raised. One bad CIK must not lose the other 200 partitions' work."""
+    touched: tuple[str, ...] = ()
+    """Tickers whose data actually changed — what a scheduled job needs to act on."""
 
     @property
     def is_noop(self) -> bool:
@@ -74,6 +76,7 @@ def run_ingest(
             deduplicated=merged.deduplicated + one.deduplicated,
             skipped_stale=merged.skipped_stale + one.skipped_stale,
             bytes_written=merged.bytes_written + one.bytes_written,
+            touched=tuple(sorted({*merged.touched, *one.touched})),
         )
     log.info(
         "%s: %d partitions, written=%d deduped=%d failed=%d",
@@ -100,6 +103,7 @@ def _ingest_partition(
     since = cursor.value
     newest = since
     fetched = written = deduped = stale = size = 0
+    touched: set[str] = set()
 
     records = (
         adapter.fetch(since) if partition is None else adapter.fetch(since, partition=partition)
@@ -116,6 +120,8 @@ def _ingest_partition(
             if blob.written:
                 written += 1
                 size += blob.entry.size_bytes
+                if record.meta.get("ticker"):
+                    touched.add(str(record.meta["ticker"]))
             else:
                 deduped += 1
         if adapter.is_newer(record.cursor, newest):
@@ -136,6 +142,7 @@ def _ingest_partition(
         bytes_written=size,
         cursor_before=since,
         cursor_after=since if dry_run else cursors.load(key).value,
+        touched=tuple(sorted(touched)),
     )
     log.info(
         "%s: fetched=%d written=%d deduped=%d stale=%d cursor %s -> %s",

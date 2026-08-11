@@ -95,6 +95,14 @@ A new factor is a plugin module plus `config/factors/<name>.yaml`. Stages 2–5 
 `dvi publish` runs the validation gate first and exits 3 without touching the previous
 snapshot if it fails. `dvi backtest` grades every consecutive pair of dated snapshots.
 
+## Scheduling
+
+[.github/workflows/refresh.yml](.github/workflows/refresh.yml) runs the same CLI on three
+crons — daily (new filings + prices, re-score, no publish), weekly (full re-score + a dated
+snapshot), quarterly (deep refresh + backtest) — plus manual dispatch for any mode or
+factor. `DVI_USER_AGENT` is a repository *variable*; paid keys are Actions *secrets*. A
+failed validation stops the run, leaves the last good index live, and opens an issue.
+
 Writing an adapter is one method:
 
 ```python
