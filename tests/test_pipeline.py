@@ -82,7 +82,13 @@ def test_snapshots_are_dated_not_overwritten(tmp_path: Path) -> None:
     run(tmp_path, "publish", "--factor", FACTOR, "--as-of", "2026-01-01")
     run(tmp_path, "publish", "--factor", FACTOR, "--as-of", "2026-04-01")
 
-    assert len(list((tmp_path / "processed" / FACTOR).glob("index_*.json"))) == 2
+    dated = [
+        p for p in (tmp_path / "processed" / FACTOR).glob("index_*.json") if "latest" not in p.name
+    ]
+    assert len(dated) == 2
+    # ...and one stable pointer at the newest, for the dashboard to read.
+    latest = json.loads((tmp_path / "processed" / FACTOR / "index_latest.json").read_text())
+    assert latest["as_of"] == "2026-04-01"
 
 
 def test_unknown_factor_exits_with_config_error(tmp_path: Path, capsys) -> None:

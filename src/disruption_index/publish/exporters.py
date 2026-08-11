@@ -101,6 +101,9 @@ def export_snapshot(
         "constituents": [asdict(row) for row in index.rows],
     }
     written["json"] = write_json(out_dir / f"index_{stamp}.json", payload)
+    # A stable filename for anything that wants "the current index" without listing the
+    # directory — the dashboard (DVI-018) reads this. The dated file is still the record.
+    written["latest"] = write_json(out_dir / "index_latest.json", payload)
 
     parquet = write_parquet(out_dir / f"index_{stamp}.parquet", index.rows)
     if parquet is not None:

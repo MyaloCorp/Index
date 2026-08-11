@@ -95,6 +95,17 @@ A new factor is a plugin module plus `config/factors/<name>.yaml`. Stages 2–5 
 `dvi publish` runs the validation gate first and exits 3 without touching the previous
 snapshot if it fails. `dvi backtest` grades every consecutive pair of dated snapshots.
 
+## Dashboard (optional)
+
+[site/index.html](site/index.html) is a single static file: ranked table, click a row for
+the F/R/I/X breakdown, evidence links, and the tracked observable. It reads
+`index_latest.json` beside it — no backend, no build step, no external requests. Set the
+repository variable `DVI_PAGES=true` to have [pages.yml](.github/workflows/pages.yml)
+redeploy it after each successful refresh. `?data=index_2026-01-01.json` views an older
+snapshot: what the index predicted then, not what it says now.
+
+Locally: `cp data/processed/ai_screen_work/index_latest.json site/ && python -m http.server -d site`.
+
 ## Scheduling
 
 [.github/workflows/refresh.yml](.github/workflows/refresh.yml) runs the same CLI on three

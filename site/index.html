@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Disruption Vulnerability Index</title>
+    <!--
+      Static by construction: no backend, no build step, no external requests. It reads
+      index_latest.json sitting beside it, which the publish stage writes. If the JSON is
+      absent or empty the page says so — an empty index is a real state (the observable
+      gate withheld everything), not a page to fake with placeholder rows.
+    -->
+    <style>
+      :root {
+        --bg: #fbfbfa; --fg: #1a1a19; --muted: #6b6b66; --line: #e2e2dd;
+        --card: #ffffff; --accent: #7a3b2e; --warn: #8a6d1f; --ok: #2f6b45;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #16161a; --fg: #ececea; --muted: #9a9a94; --line: #2c2c31;
+          --card: #1d1d22; --accent: #d98a76; --warn: #d9bb62; --ok: #7ec89b;
+        }
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0; padding: 2rem 1.25rem 4rem; background: var(--bg); color: var(--fg);
+        font: 15px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+      }
+      main { max-width: 1100px; margin: 0 auto; }
+      h1 { font-size: 1.5rem; margin: 0 0 .25rem; }
+      .meta { color: var(--muted); font-size: .875rem; margin-bottom: 1.5rem; }
+      .thesis {
+        background: var(--card); border: 1px solid var(--line); border-left: 3px solid var(--accent);
+        border-radius: 6px; padding: 1rem 1.15rem; margin-bottom: 1.5rem;
+      }
+      .thesis h2 { font-size: .8rem; text-transform: uppercase; letter-spacing: .06em;
+        color: var(--muted); margin: 0 0 .4rem; }
+      .thesis p { margin: 0 0 .75rem; }
+      .thesis p:last-child { margin-bottom: 0; }
+      .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 6px; }
+      table { border-collapse: collapse; width: 100%; background: var(--card); }
+      th, td { padding: .6rem .75rem; text-align: left; border-bottom: 1px solid var(--line);
+        white-space: nowrap; }
+      th { font-size: .75rem; text-transform: uppercase; letter-spacing: .05em;
+        color: var(--muted); font-weight: 600; }
+      tbody tr { cursor: pointer; }
+      tbody tr:hover { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+      td.num { text-align: right; font-variant-numeric: tabular-nums; }
+      .v { font-weight: 650; }
+      .pill { display: inline-block; padding: .1rem .45rem; border-radius: 999px;
+        font-size: .75rem; border: 1px solid var(--line); }
+      .pill.confirmed { color: var(--ok); border-color: currentColor; }
+      .pill.contradicted { color: var(--accent); border-color: currentColor; }
+      .pill.unmeasured { color: var(--muted); }
+      .detail td { background: color-mix(in srgb, var(--accent) 4%, transparent);
+        white-space: normal; }
+      .detail h3 { font-size: .8rem; text-transform: uppercase; letter-spacing: .05em;
+        color: var(--muted); margin: .75rem 0 .35rem; }
+      .bars { display: grid; grid-template-columns: 2.5rem 1fr 4rem; gap: .35rem .6rem;
+        align-items: center; max-width: 34rem; }
+      .bar { height: .55rem; background: var(--line); border-radius: 3px; overflow: hidden; }
+      .bar > span { display: block; height: 100%; background: var(--accent); }
+      blockquote { margin: .4rem 0; padding-left: .75rem; border-left: 2px solid var(--line);
+        color: var(--fg); }
+      blockquote cite { display: block; font-style: normal; font-size: .8rem;
+        color: var(--muted); margin-top: .2rem; }
+      a { color: var(--accent); }
+      .empty { background: var(--card); border: 1px solid var(--line); border-radius: 6px;
+        padding: 1.5rem; color: var(--muted); }
+      footer { margin-top: 2rem; color: var(--muted); font-size: .8rem; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Disruption Vulnerability Index</h1>
+      <p class="meta" id="meta">Loading…</p>
+      <div id="thesis"></div>
+      <div id="index"></div>
+      <footer id="footer"></footer>
+    </main>
+
+    <script>
+      const PILLARS = ["F", "R", "I", "X"];
+      const PILLAR_NAMES = {
+        F: "Factor severity", R: "Revenue at risk",
+        I: "Inability to co-opt", X: "Financial fragility",
+      };
+      const fmt = (v, digits = 1) =>
+        v === null || v === undefined ? "—" : Number(v).toFixed(digits);
+
+      function thesisBlock(data) {
+        return `<section class="thesis">
+          <h2>Thesis</h2><p>${escapeHtml(data.thesis || "")}</p>
+          <h2>Falsified if</h2><p>${escapeHtml(data.falsified_if || "")}</p>
+        </section>`;
+      }
+
+      function bars(row) {
+        return `<div class="bars">${PILLARS.map((p) => {
+          const value = row.pillars?.[p];
+          const pct = value === null || value === undefined ? 0 : value * 100;
+          return `<span title="${PILLAR_NAMES[p]}">${p}</span>
+            <span class="bar"><span style="width:${pct}%"></span></span>
+            <span class="num">${fmt(value, 2)}</span>`;
+        }).join("")}</div>`;
+      }
+
+      function evidence(row) {
+        if (!row.evidence?.length) return "<p>No evidence snippets in this snapshot.</p>";
+        return row.evidence.map((e) => {
+          const quote = e.snippet
+            ? `“${escapeHtml(e.snippet)}”`
+            : "<em>Filing matched the search; no passage extracted.</em>";
+          return `<blockquote>${quote}
+            <cite><a href="${escapeHtml(e.url || "#")}" rel="noopener">${escapeHtml(
+              e.accession || "filing",
+            )}</a> · ${escapeHtml(e.form || "")} ${escapeHtml(e.filed || "")} · ${escapeHtml(
+              e.section || "unknown section",
+            )}</cite></blockquote>`;
+        }).join("");
+      }
+
+      function detailRow(row) {
+        const sources = row.provenance?.accessions?.length
+          ? row.provenance.accessions.map(escapeHtml).join(", ")
+          : "none recorded";
+        return `<tr class="detail"><td colspan="8">
+          <h3>Pillar breakdown</h3>${bars(row)}
+          <h3>What it does</h3><p>${escapeHtml(row.core_task || "")}</p>
+          <h3>Falsifiable observable</h3>
+          <p><span class="pill">${escapeHtml(row.observable || "—")}</span></p>
+          <h3>Evidence</h3>${evidence(row)}
+          <h3>Traces to</h3><p class="meta">${sources}</p>
+        </td></tr>`;
+      }
+
+      function render(data) {
+        document.getElementById("meta").textContent =
+          `${data.factor} · as of ${data.as_of} · ${data.published} published` +
+          (data.withheld ? ` · ${data.withheld} withheld (no falsifiable observable)` : "");
+        document.getElementById("thesis").innerHTML = thesisBlock(data);
+
+        const rows = data.constituents || [];
+        const target = document.getElementById("index");
+        if (!rows.length) {
+          target.innerHTML = `<div class="empty">
+            <strong>Nothing published in this snapshot.</strong>
+            <p>Every company was withheld because it carried no falsifiable observable.
+            That is the publication gate working, not a rendering error.</p></div>`;
+          return;
+        }
+
+        target.innerHTML = `<div class="table-wrap"><table>
+          <thead><tr>
+            <th>#</th><th>Ticker</th><th>Company</th><th>Segment</th>
+            <th class="num">V</th>${PILLARS.map(
+              (p) => `<th class="num" title="${PILLAR_NAMES[p]}">${p}</th>`,
+            ).join("")}
+          </tr></thead>
+          <tbody>${rows.map((row, i) => `
+            <tr data-index="${i}">
+              <td class="num">${row.rank ?? "—"}</td>
+              <td>${escapeHtml(row.ticker)}</td>
+              <td>${escapeHtml(row.name)}</td>
+              <td>${escapeHtml(row.segment || "")}</td>
+              <td class="num v">${fmt(row.V)}</td>
+              ${PILLARS.map((p) => `<td class="num">${fmt(row.pillars?.[p], 2)}</td>`).join("")}
+            </tr>`).join("")}
+          </tbody></table></div>`;
+
+        target.querySelectorAll("tbody tr[data-index]").forEach((tr) => {
+          tr.addEventListener("click", () => {
+            const open = tr.nextElementSibling?.classList.contains("detail");
+            target.querySelectorAll("tr.detail").forEach((d) => d.remove());
+            if (!open) {
+              tr.insertAdjacentHTML("afterend", detailRow(rows[Number(tr.dataset.index)]));
+            }
+          });
+        });
+      }
+
+      function escapeHtml(value) {
+        return String(value ?? "").replace(/[&<>"']/g, (c) =>
+          ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+      }
+
+      const params = new URLSearchParams(location.search);
+      const source = params.get("data") || "index_latest.json";
+      fetch(source)
+        .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`${r.status} ${r.statusText}`))))
+        .then((data) => {
+          render(data);
+          document.getElementById("footer").textContent =
+            "Weights: " + Object.entries(data.weights || {})
+              .map(([k, v]) => `${k} ${v}`).join(" · ") +
+            " — priors until the backtest earns better ones.";
+        })
+        .catch((error) => {
+          document.getElementById("meta").textContent = "";
+          document.getElementById("index").innerHTML = `<div class="empty">
+            <strong>No published index found.</strong>
+            <p>Expected <code>${escapeHtml(source)}</code> beside this page
+            (${escapeHtml(error.message)}). Run
+            <code>dvi publish --factor ai_screen_work</code> and copy the JSON here.</p></div>`;
+        });
+    </script>
+  </body>
+</html>
