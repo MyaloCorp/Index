@@ -1,0 +1,20 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(uv run pytest:*)",
+      "Bash(uv run ruff:*)",
+      "Bash(uv run mypy:*)",
+      "Bash(uv run dvi:*)",
+      "Bash(uv sync:*)",
+      "Bash(make:*)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)"
+    ],
+    "deny": [
+      "Write(./data/raw/**)",
+      "Edit(./data/raw/**)"
+    ]
+  },
+  "enabledMcpjsonServers": ["github"]
+}
