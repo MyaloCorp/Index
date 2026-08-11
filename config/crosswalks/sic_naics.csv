@@ -1,0 +1,15 @@
+# SIC -> NAICS concordance (DVI-007). One row per SIC code your universe actually uses.
+# Nothing is shipped pre-filled: a wrong row maps a company to the wrong industry, and a
+# wrong industry is a wrong F and R score for that company, silently.
+#
+# How to fill it:
+#   1. `uv run dvi score --factor ai_screen_work` writes data/interim/ai_screen_work/
+#      unmatched.json, listing each company with the SIC the SEC has on file for it.
+#   2. Look each SIC up in the Census SIC-to-NAICS concordance
+#      (census.gov/naics -> "Concordances") and add a row here.
+#   3. Re-run score. Companies resolve at industry fidelity and F/R start producing values.
+#
+# Faster alternative for a small universe: skip this file and put a verified `naics:` on
+# the company in config/universe.yaml. That wins over any row here, because a code you
+# checked against the filing beats a code inferred from an industry bucket.
+sic,naics

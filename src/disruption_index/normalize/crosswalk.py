@@ -105,7 +105,12 @@ def load_sic_to_naics(path: Path | None) -> dict[str, str]:
     """
     if path is None or not Path(path).exists():
         return {}
-    text = Path(path).read_text(encoding="utf-8-sig")
+    # Comment lines let the file document how to fill itself without a second README.
+    text = "\n".join(
+        line
+        for line in Path(path).read_text(encoding="utf-8-sig").splitlines()
+        if not line.lstrip().startswith("#")
+    )
     table: dict[str, str] = {}
     for row in csv.DictReader(io.StringIO(text)):
         sic = (row.get("sic") or "").strip()

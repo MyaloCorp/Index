@@ -47,7 +47,7 @@ validation:
 # Nothing is shipped: a guessed SIC->NAICS row maps a company to the wrong industry, and a
 # wrong industry is a wrong F score. Absent, companies with no `naics:` land in unmatched.
 crosswalks:
-  sic_naics: "" # CSV with columns: sic,naics
+  sic_naics: crosswalks/sic_naics.csv # CSV with columns: sic,naics (starts empty)
   occupation_mix_overrides: "" # JSON {ticker: {workforce|segment: {soc_code: weight}}}
 
 exposure:
