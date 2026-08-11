@@ -83,6 +83,18 @@ Human input lives in `config/`, versioned like everything else: `reviews/<factor
 
 A new factor is a plugin module plus `config/factors/<name>.yaml`. Stages 2–5 never change.
 
+## Stages 4–5 — Publish, Validate, Backtest
+
+| Module | Role |
+| --- | --- |
+| [publish/index_builder.py](src/disruption_index/publish/index_builder.py) | DVI-014: ranked rows + evidence + provenance; the observable gate. |
+| [publish/exporters.py](src/disruption_index/publish/exporters.py) | DVI-014: dated CSV / JSON / Parquet snapshots. |
+| [validate/checks.py](src/disruption_index/validate/checks.py) | DVI-015: schema, range, freshness, provenance, drift. |
+| [validate/backtest.py](src/disruption_index/validate/backtest.py) | DVI-016: cohort spread + observable status per name. |
+
+`dvi publish` runs the validation gate first and exits 3 without touching the previous
+snapshot if it fails. `dvi backtest` grades every consecutive pair of dated snapshots.
+
 Writing an adapter is one method:
 
 ```python

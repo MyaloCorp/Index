@@ -19,6 +19,7 @@ from typing import Any
 
 from disruption_index.config import FactorConfig
 from disruption_index.paths import DataLayout
+from disruption_index.validate.backtest import BacktestResult, run_window
 from disruption_index.validate.checks import (
     ValidationReport,
     check_drift,
@@ -33,13 +34,21 @@ log = logging.getLogger(__name__)
 
 SNAPSHOT_RE = re.compile(r"index_(\d{4}-\d{2}-\d{2})\.json$")
 
-__all__ = ["run_validation", "run_backtest", "BacktestReport", "ValidationReport", "snapshots"]
+__all__ = [
+    "run_validation",
+    "run_backtest",
+    "BacktestReport",
+    "BacktestResult",
+    "ValidationReport",
+    "snapshots",
+]
 
 
 @dataclass(frozen=True, slots=True)
 class BacktestReport:
     factor: str
     snapshots: tuple[str, ...]
+    result: BacktestResult | None = None
 
     @property
     def can_backtest(self) -> bool:
@@ -115,9 +124,37 @@ def run_validation(
 
 
 def run_backtest(factor: FactorConfig, layout: DataLayout) -> BacktestReport:
-    dates = sorted(
-        match.group(1)
-        for path in snapshots(factor, layout)
-        if (match := SNAPSHOT_RE.search(path.name))
+    """Grade every consecutive pair of dated snapshots against what actually happened."""
+    paths = snapshots(factor, layout)
+    dates = tuple(match.group(1) for path in paths if (match := SNAPSHOT_RE.search(path.name)))
+    if len(paths) < 2:
+        return BacktestReport(factor=factor.name, snapshots=dates)
+
+    interim = layout.interim / factor.name
+    prices = _read_jsonl(interim / "prices.jsonl")
+    fundamentals = _read_jsonl(interim / "fundamentals.jsonl")
+    settings = factor.raw.get("backtest") or {}
+
+    windows = []
+    for start_path, end_path in zip(paths, paths[1:], strict=False):
+        start_payload = json.loads(start_path.read_text(encoding="utf-8"))
+        end_match = SNAPSHOT_RE.search(end_path.name)
+        if end_match is None:  # pragma: no cover - filtered by snapshots()
+            continue
+        windows.append(
+            run_window(
+                start_payload,
+                end_match.group(1),
+                prices,
+                fundamentals,
+                cohort_fraction=float(settings.get("cohort_fraction", 0.33)),
+            )
+        )
+
+    result = BacktestResult(factor=factor.name, windows=tuple(windows))
+    out_dir = layout.processed / factor.name
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "backtest.json").write_text(
+        json.dumps(result.as_dict(), indent=2, sort_keys=True) + "\n", encoding="utf-8"
     )
-    return BacktestReport(factor=factor.name, snapshots=tuple(dates))
+    return BacktestReport(factor=factor.name, snapshots=dates, result=result)

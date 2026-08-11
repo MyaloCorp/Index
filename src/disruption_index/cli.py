@@ -173,6 +173,23 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         first, last = report.snapshots[0], report.snapshots[-1]
         print(f"{factor.name}: {len(report.snapshots)} snapshots {first}..{last}")
+        for window in report.result.windows if report.result else ():
+            spread = "n/a" if window.spread is None else f"{window.spread:+.2%}"
+            print(f"  {window.start} -> {window.end}: low_V minus high_V = {spread}")
+            for cohort in window.cohorts:
+                mean = "n/a" if cohort.mean_return is None else f"{cohort.mean_return:+.2%}"
+                print(
+                    f"    {cohort.cohort:>6}: n={cohort.names} measured={cohort.measured} "
+                    f"mean={mean}"
+                )
+            confirmed = sum(1 for h in window.holdings if h.observable_status == "confirmed")
+            contradicted = sum(1 for h in window.holdings if h.observable_status == "contradicted")
+            print(
+                f"    observables: {confirmed} confirmed, {contradicted} contradicted, "
+                f"{len(window.holdings) - confirmed - contradicted} unmeasured"
+            )
+        if report.result:
+            print(f"  caveat: {report.result.caveat}")
         return 0
 
     raise AssertionError(f"unhandled command {args.command}")  # pragma: no cover

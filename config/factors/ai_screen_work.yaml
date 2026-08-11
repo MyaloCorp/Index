@@ -31,6 +31,10 @@ prices:
   start: "2015-01-01"
   market_suffix: us
 
+# DVI-016. Cohort split for thesis tracking: the top and bottom third by V.
+backtest:
+  cohort_fraction: 0.33
+
 # DVI-015. Validation gates publication: a failed check stops the run before it can
 # overwrite the last good index. Drift only warns -- a thesis playing out fast looks like
 # a data error, and blocking on it would suppress the signal we are hunting for.
