@@ -1,0 +1,155 @@
+"""`dvi` — the whole runtime surface (§7.1).
+
+There is no server. GitHub Actions runs this same CLI on a schedule, which is why every
+subcommand must be independently runnable and idempotent: the scheduler's only contract
+with the pipeline is these four verbs.
+"""
+
+from __future__ import annotations
+
+import argparse
+import logging
+import sys
+from datetime import date
+from pathlib import Path
+
+from disruption_index import __version__
+from disruption_index.config import (
+    DEFAULT_CONFIG_DIR,
+    ConfigError,
+    FactorConfig,
+    load_factor,
+    load_universe,
+)
+from disruption_index.ingest import AdapterContext, CursorStore, RawStore, registry, run_ingest
+from disruption_index.normalize import run_normalize
+from disruption_index.paths import DEFAULT_DATA_ROOT, DataLayout
+from disruption_index.publish import run_publish
+from disruption_index.score import available_factors, run_score
+from disruption_index.validate import run_backtest
+
+log = logging.getLogger("dvi")
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="dvi", description="Disruption Vulnerability Index")
+    parser.add_argument("--version", action="version", version=f"dvi {__version__}")
+    parser.add_argument("--data-root", default=str(DEFAULT_DATA_ROOT))
+    parser.add_argument("--config-dir", default=str(DEFAULT_CONFIG_DIR))
+    parser.add_argument("-v", "--verbose", action="store_true")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    def stage(name: str, help_: str) -> argparse.ArgumentParser:
+        p = sub.add_parser(name, help=help_)
+        p.add_argument("--factor", required=True, help="factor config name, e.g. ai_screen_work")
+        return p
+
+    ingest = stage("ingest", "fetch new records from the factor's sources into data/raw/")
+    ingest.add_argument("--source", help="restrict to one source slug (default: all in config)")
+    ingest.add_argument("--limit", type=int, default=None)
+    ingest.add_argument("--reset-cursor", action="store_true", help="force a full backfill")
+    ingest.add_argument("--dry-run", action="store_true")
+
+    stage("score", "normalize + score the universe into data/interim/")
+    published = stage("publish", "write a dated index snapshot to data/processed/")
+    published.add_argument("--as-of", default=date.today().isoformat())
+    stage("backtest", "score past snapshots against realised outcomes")
+
+    sub.add_parser("sources", help="list registered ingest sources")
+    sub.add_parser("factors", help="list registered factor plugins")
+    return parser
+
+
+def _cmd_ingest(args: argparse.Namespace, factor: FactorConfig, layout: DataLayout) -> int:
+    slugs = [args.source] if args.source else list(factor.sources)
+    if not slugs:
+        log.warning("%s: no sources configured", factor.name)
+    cursors = CursorStore(layout.state)
+    ctx = AdapterContext.from_env(
+        config_dir=Path(args.config_dir),
+        factor=factor,
+        universe=load_universe(args.config_dir),
+        cache_dir=layout.cache,
+    )
+    failed_sources = 0
+    for slug in slugs:
+        try:
+            adapter = registry.create(slug, ctx)
+            if args.reset_cursor:
+                cursors.reset(adapter.source)
+            report = run_ingest(
+                adapter,
+                RawStore(layout.raw, adapter.source),
+                cursors,
+                limit=args.limit,
+                dry_run=args.dry_run,
+            )
+        except Exception as exc:
+            # One misconfigured or unreachable source must not cost the others their run.
+            failed_sources += 1
+            log.error("%s: %s", slug, exc)
+            print(f"{slug}: FAILED ({exc})", file=sys.stderr)
+            continue
+        failed = f" failed={len(report.failures)}" if report.failures else ""
+        print(
+            f"{report.source}: written={report.written} deduped={report.deduplicated} "
+            f"stale={report.skipped_stale} cursor={report.cursor_after}{failed}"
+        )
+    return 1 if failed_sources else 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    logging.basicConfig(
+        level=logging.DEBUG if args.verbose else logging.INFO,
+        format="%(levelname)s %(name)s: %(message)s",
+    )
+    layout = DataLayout.at(args.data_root)
+
+    if args.command == "sources":
+        print("\n".join(registry.available()) or "(none registered)")
+        return 0
+
+    if args.command == "factors":
+        print("\n".join(available_factors()) or "(none registered)")
+        return 0
+
+    try:
+        factor = load_factor(args.factor, args.config_dir)
+    except ConfigError as exc:
+        print(f"config error: {exc}", file=sys.stderr)
+        return 2
+
+    if args.command == "ingest":
+        return _cmd_ingest(args, factor, layout)
+
+    if args.command == "score":
+        universe = load_universe(args.config_dir)
+        raw_index = run_normalize(factor, layout, universe, args.config_dir)
+        scores = run_score(factor, universe, layout)
+        n = len(universe.companies)
+        print(f"{factor.name}: normalized -> {raw_index}, scored {n} -> {scores}")
+        return 0
+
+    if args.command == "publish":
+        paths = run_publish(factor, layout, date.fromisoformat(args.as_of))
+        print(f"{factor.name}: " + ", ".join(str(p) for p in paths))
+        return 0
+
+    if args.command == "backtest":
+        report = run_backtest(factor, layout)
+        if not report.can_backtest:
+            print(
+                f"{factor.name}: {len(report.snapshots)} snapshot(s); "
+                "need >=2 dated snapshots before predictions can be scored (DVI-016)"
+            )
+            return 0
+        first, last = report.snapshots[0], report.snapshots[-1]
+        print(f"{factor.name}: {len(report.snapshots)} snapshots {first}..{last}")
+        return 0
+
+    raise AssertionError(f"unhandled command {args.command}")  # pragma: no cover
+
+
+if __name__ == "__main__":  # pragma: no cover
+    sys.exit(main())
