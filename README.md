@@ -33,7 +33,7 @@ src/disruption_index/
   ingest/     stage 1 — adapters, immutable raw store, cursors, polite HTTP
   normalize/  stage 2 — entity resolution (DVI-007); today: an index of what landed
   score/      stage 3 — factor plugins + compositing engine; pillars land in DVI-009..013
-  publish/    stage 4 — dated index snapshots (DVI-014)
+  publish/    stage 4 — index builder + CSV/JSON/Parquet snapshots (DVI-014)
   validate/   stage 5 — validation + thesis backtest (DVI-015/016)
 config/
   universe.yaml            candidate companies + filters; each names its core_task

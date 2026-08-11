@@ -179,6 +179,7 @@ evidence:
     capability:
       - "artificial intelligence"
       - "generative AI"
+  published_snippets: 3 # evidence snippets carried into the published index
   snippet_context_chars: 600
   max_hits_per_company: 50
   # Fetch the matched filing itself. Off = hit lists only (cheap, no snippets to review).

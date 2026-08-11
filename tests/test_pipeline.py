@@ -22,13 +22,22 @@ def test_pipeline_runs_end_to_end_offline(tmp_path: Path, capsys) -> None:
     assert run(tmp_path, "publish", "--factor", FACTOR, "--as-of", "2026-01-01") == 0
     capsys.readouterr()
 
-    csv_path = tmp_path / "processed" / FACTOR / "index_2026-01-01.csv"
-    rows = list(csv.DictReader(csv_path.read_text(encoding="utf-8").splitlines()))
-    assert rows and rows[0]["ticker"]
+    processed = tmp_path / "processed" / FACTOR
+    csv_path = processed / "index_2026-01-01.csv"
+    header = csv.DictReader(csv_path.read_text(encoding="utf-8").splitlines()).fieldnames
+    assert header and "V" in header and "observable" in header
 
-    payload = json.loads((tmp_path / "processed" / FACTOR / "index_2026-01-01.json").read_text())
+    payload = json.loads((processed / "index_2026-01-01.json").read_text())
     assert payload["thesis"] and payload["falsified_if"]  # the thesis ships with the numbers
     assert payload["as_of"] == "2026-01-01"
+    assert (processed / "index_2026-01-01.parquet").exists()
+
+    # On fixture data alone nobody has fundamentals, so nobody has a falsifiable
+    # observable, so nobody is published (DVI-014's hard gate). The withheld names are
+    # named rather than quietly missing.
+    assert payload["published"] == 0
+    excluded = json.loads((processed / "excluded_2026-01-01.json").read_text())
+    assert {row["reason"] for row in excluded["excluded"]} == {"no_falsifiable_observable"}
 
 
 def test_stub_scores_are_null_not_invented(tmp_path: Path) -> None:
