@@ -43,6 +43,8 @@ jobs:
           uv run dvi score --factor ai_screen_work
           uv run dvi publish --factor ai_screen_work --as-of 2026-01-01
           test -f data/processed/ai_screen_work/index_2026-01-01.csv
+          test -f data/processed/ai_screen_work/index_2026-01-01.parquet
+          test -f data/processed/ai_screen_work/validation_2026-01-01.json
           uv run dvi backtest --factor ai_screen_work
 
       - name: idempotency

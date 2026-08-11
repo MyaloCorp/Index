@@ -31,6 +31,14 @@ prices:
   start: "2015-01-01"
   market_suffix: us
 
+# DVI-015. Validation gates publication: a failed check stops the run before it can
+# overwrite the last good index. Drift only warns -- a thesis playing out fast looks like
+# a data error, and blocking on it would suppress the signal we are hunting for.
+validation:
+  max_fundamentals_age_days: 200 # a quarter plus filing lag
+  max_price_age_days: 7
+  drift_threshold: 0.25 # absolute pillar move between runs
+
 # DVI-007. Both are optional operator-supplied files, resolved relative to config/.
 # Nothing is shipped: a guessed SIC->NAICS row maps a company to the wrong industry, and a
 # wrong industry is a wrong F score. Absent, companies with no `naics:` land in unmatched.

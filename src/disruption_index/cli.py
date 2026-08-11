@@ -24,9 +24,9 @@ from disruption_index.config import (
 from disruption_index.ingest import AdapterContext, CursorStore, RawStore, registry, run_ingest
 from disruption_index.normalize import run_normalize
 from disruption_index.paths import DEFAULT_DATA_ROOT, DataLayout
-from disruption_index.publish import run_publish
+from disruption_index.publish import ValidationFailed, run_publish
 from disruption_index.score import available_factors, run_score
-from disruption_index.validate import run_backtest
+from disruption_index.validate import run_backtest, run_validation
 
 log = logging.getLogger("dvi")
 
@@ -53,6 +53,13 @@ def build_parser() -> argparse.ArgumentParser:
     stage("score", "normalize + score the universe into data/interim/")
     published = stage("publish", "write a dated index snapshot to data/processed/")
     published.add_argument("--as-of", default=date.today().isoformat())
+    published.add_argument(
+        "--skip-validation",
+        action="store_true",
+        help="publish without the DVI-015 gate (for debugging; never in the scheduled run)",
+    )
+    validated = stage("validate", "run schema/freshness/range/drift/provenance checks")
+    validated.add_argument("--as-of", default=date.today().isoformat())
     stage("backtest", "score past snapshots against realised outcomes")
 
     sub.add_parser("sources", help="list registered ingest sources")
@@ -131,8 +138,28 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{factor.name}: normalized -> {raw_index}, scored {n} -> {scores}")
         return 0
 
+    if args.command == "validate":
+        validation = run_validation(factor, layout, as_of=date.fromisoformat(args.as_of))
+        print(
+            f"{factor.name}: {'ok' if validation.ok else 'FAILED'} "
+            f"({len(validation.errors)} error(s), {len(validation.warnings)} warning(s))"
+        )
+        for finding in (*validation.errors, *validation.warnings):
+            print(f"  [{finding.severity}] {finding.check} {finding.subject}: {finding.message}")
+        # Exit 3 is "the data is not fit to publish", distinct from a crash.
+        return 0 if validation.ok else 3
+
     if args.command == "publish":
-        paths = run_publish(factor, layout, date.fromisoformat(args.as_of))
+        try:
+            paths = run_publish(
+                factor, layout, date.fromisoformat(args.as_of), validate=not args.skip_validation
+            )
+        except ValidationFailed as exc:
+            # Exit 3, distinct from a crash: the scheduled job can open an issue on this
+            # and know the previous index is still the published one (§8).
+            print(f"{factor.name}: {exc}", file=sys.stderr)
+            print("publication refused; the previous snapshot is untouched", file=sys.stderr)
+            return 3
         print(f"{factor.name}: " + ", ".join(str(p) for p in paths))
         return 0
 

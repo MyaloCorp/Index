@@ -12,6 +12,7 @@ make check                                # ruff + mypy + pytest
 uv run dvi ingest   --factor ai_screen_work
 uv run dvi score    --factor ai_screen_work
 uv run dvi publish  --factor ai_screen_work   # -> data/processed/ai_screen_work/index_<date>.{csv,json}
+uv run dvi validate --factor ai_screen_work   # the gate publish runs for you (exit 3 = refuse)
 uv run dvi backtest --factor ai_screen_work
 uv run dvi sources && uv run dvi factors      # what is registered
 ```
@@ -34,7 +35,7 @@ src/disruption_index/
   normalize/  stage 2 — entity resolution (DVI-007); today: an index of what landed
   score/      stage 3 — factor plugins + compositing engine; pillars land in DVI-009..013
   publish/    stage 4 — index builder + CSV/JSON/Parquet snapshots (DVI-014)
-  validate/   stage 5 — validation + thesis backtest (DVI-015/016)
+  validate/   stage 5 — schema/freshness/drift/provenance gate (DVI-015) + backtest (DVI-016)
 config/
   universe.yaml            candidate companies + filters; each names its core_task
   factors/<factor>.yaml    thesis, falsification condition, sources, pillar weights, evidence queries
