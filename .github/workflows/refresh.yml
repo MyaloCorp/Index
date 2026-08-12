@@ -1,0 +1,177 @@
+name: refresh
+
+# Scheduled rebuilds run the *same* `dvi` CLI as a laptop run — no second codebase, no
+# server, only the trigger differs. Cadence follows when the data actually changes:
+# filings arrive daily, a fresh ranking is worth publishing weekly, and fundamentals only
+# really move in 10-Q/10-K season.
+
+on:
+  schedule:
+    - cron: "20 11 * * 1-5" # daily, weekdays after the US close+filing window
+    - cron: "40 11 * * 6" # weekly, Saturday: full re-score and a dated snapshot
+    - cron: "0 12 5 2,5,8,11 *" # quarterly, after each filing season
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: What to run
+        type: choice
+        default: weekly
+        options: [daily, weekly, quarterly, ingest-only, score-only, backtest-only]
+      factor:
+        description: Factor config name
+        type: string
+        default: ai_screen_work
+      reset_cursor:
+        description: Force a full backfill (ignores stored cursors)
+        type: boolean
+        default: false
+
+concurrency:
+  group: refresh-${{ github.ref }}
+  cancel-in-progress: false # never interrupt a run mid-publish
+
+permissions:
+  contents: write # commit the dated artifact
+  issues: write # open an issue when the gate refuses to publish
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    env:
+      FACTOR: ${{ inputs.factor || 'ai_screen_work' }}
+      # Free sources need only a descriptive User-Agent (SEC fair-access policy).
+      DVI_USER_AGENT: ${{ vars.DVI_USER_AGENT }}
+      # Paid accelerants read their key from Actions secrets; nothing sensitive in the repo.
+      TIINGO_API_KEY: ${{ secrets.TIINGO_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve mode
+        id: mode
+        run: |
+          case "${{ github.event.schedule }}" in
+            "20 11 * * 1-5") MODE=daily ;;
+            "40 11 * * 6")   MODE=weekly ;;
+            "0 12 5 2,5,8,11 *") MODE=quarterly ;;
+            *) MODE="${{ inputs.mode || 'weekly' }}" ;;
+          esac
+          echo "mode=$MODE" >> "$GITHUB_OUTPUT"
+          echo "Running mode: $MODE"
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - run: uv python install 3.12
+      - run: uv sync --all-extras --dev
+
+      - name: Guard the User-Agent
+        if: env.DVI_USER_AGENT == ''
+        run: |
+          echo "::error::DVI_USER_AGENT repository variable is unset. SEC EDGAR refuses" \
+               "anonymous clients, and getting the runner's IP blocked is not recoverable."
+          exit 1
+
+      # ---------------------------------------------------------------- ingest
+      # Cursors live in data/state/ and are committed, so every run picks up exactly what
+      # it has not already seen. Re-running a mode is a no-op when nothing new was filed.
+      - name: Ingest (daily — filings and prices only)
+        if: steps.mode.outputs.mode == 'daily'
+        run: |
+          uv run dvi ingest --factor "$FACTOR" --source sec_fulltext --report ingest-report.json
+          uv run dvi ingest --factor "$FACTOR" --source prices --report ingest-prices.json
+
+      - name: Ingest (weekly/quarterly/ad-hoc — every configured source)
+        if: contains(fromJSON('["weekly","quarterly","ingest-only"]'), steps.mode.outputs.mode)
+        run: |
+          uv run dvi ingest --factor "$FACTOR" \
+            ${{ inputs.reset_cursor && '--reset-cursor' || '' }} \
+            --report ingest-report.json
+
+      - name: What changed
+        if: hashFiles('ingest-report.json') != ''
+        run: |
+          echo "### Ingest" >> "$GITHUB_STEP_SUMMARY"
+          python -c "import json;d=json.load(open('ingest-report.json'));print('touched:', ', '.join(d['touched']) or 'nothing')" \
+            >> "$GITHUB_STEP_SUMMARY"
+
+      # ----------------------------------------------------------------- score
+      # Deliberately a *full* re-score even on the daily run. Pillar normalization is
+      # cross-sectional, so scoring only the touched names would produce a ranking that is
+      # not comparable with the rest of the universe. The daily run therefore refreshes
+      # scores but does not publish; the weekly run is what freezes a snapshot.
+      - name: Score
+        if: steps.mode.outputs.mode != 'backtest-only'
+        run: uv run dvi score --factor "$FACTOR"
+
+      # --------------------------------------------------------------- publish
+      # Validation gates this: on failure `dvi publish` exits 3 and the previous snapshot
+      # stays exactly where it was.
+      - name: Publish dated snapshot
+        id: publish
+        if: contains(fromJSON('["weekly","quarterly"]'), steps.mode.outputs.mode)
+        run: uv run dvi publish --factor "$FACTOR"
+
+      - name: Backtest
+        if: contains(fromJSON('["quarterly","backtest-only"]'), steps.mode.outputs.mode)
+        run: uv run dvi backtest --factor "$FACTOR" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # ---------------------------------------------------------------- commit
+      # data/ is gitignored for working files; the dated artifacts and the cursors are the
+      # exceptions, because the snapshot history is the product and the cursors are what
+      # make the next run incremental.
+      - name: Commit artifacts
+        if: success() && steps.mode.outputs.mode != 'ingest-only'
+        run: |
+          git config user.name "dvi-bot"
+          git config user.email "dvi-bot@users.noreply.github.com"
+          git add -f data/processed data/state 2>/dev/null || true
+          if git diff --cached --quiet; then
+            echo "nothing to commit"
+          else
+            git commit -m "dvi: ${{ steps.mode.outputs.mode }} refresh for $FACTOR [skip ci]"
+            git push
+          fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dvi-${{ steps.mode.outputs.mode }}-${{ github.run_id }}
+          path: |
+            data/processed/
+            ingest-report.json
+          if-no-files-found: ignore
+
+      # ------------------------------------------------------------- fail safe
+      # A refused publication is an operational event, not a silent skip: the previous
+      # index is still live and someone has to look at why the new one was rejected.
+      - name: Open an issue on failure
+        if: failure()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const mode = '${{ steps.mode.outputs.mode }}';
+            const title = `refresh (${mode}) failed for ${process.env.FACTOR}`;
+            const existing = await github.rest.issues.listForRepo({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: 'open',
+              labels: 'refresh-failure',
+            });
+            const body = [
+              `Run: ${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`,
+              '',
+              'The previously published snapshot is untouched. Check the validation report',
+              'in the run artifacts (`validation_<date>.json`) before re-running.',
+            ].join('\n');
+            const match = existing.data.find(i => i.title === title);
+            if (match) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner, repo: context.repo.repo,
+                issue_number: match.number, body,
+              });
+            } else {
+              await github.rest.issues.create({
+                owner: context.repo.owner, repo: context.repo.repo,
+                title, body, labels: ['refresh-failure'],
+              });
+            }

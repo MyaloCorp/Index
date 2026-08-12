@@ -1,0 +1,62 @@
+name: pages
+
+# Optional (§11 stretch). The dashboard is a single static file that reads the published
+# JSON sitting next to it, so "deploying" is just copying two files together. Enable by
+# setting the repository variable DVI_PAGES=true and turning on Pages (source: Actions).
+
+on:
+  workflow_dispatch:
+    inputs:
+      factor:
+        description: Factor to publish
+        type: string
+        default: ai_screen_work
+  workflow_run:
+    workflows: [refresh]
+    types: [completed]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    # Only after a refresh that actually succeeded, and only if the operator opted in.
+    if: >
+      vars.DVI_PAGES == 'true' &&
+      (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.ref }}
+
+      - name: Assemble the site
+        env:
+          FACTOR: ${{ inputs.factor || 'ai_screen_work' }}
+        run: |
+          mkdir -p _site
+          cp site/index.html _site/
+          if [ -f "data/processed/$FACTOR/index_latest.json" ]; then
+            cp "data/processed/$FACTOR/index_latest.json" _site/
+          else
+            echo "::warning::no published index for $FACTOR; the page will say so itself"
+          fi
+          # The dated history ships too, so a reader can point the page at an older
+          # snapshot with ?data=index_2026-01-01.json and see what was predicted then.
+          cp data/processed/"$FACTOR"/index_*.json _site/ 2>/dev/null || true
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4

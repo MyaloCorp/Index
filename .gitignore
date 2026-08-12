@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+uv.lock
+dist/
+build/
+*.egg-info/
+
+# Data lake is reproducible from adapters; never committed.
+data/
