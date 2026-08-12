@@ -1,0 +1,4 @@
+{
+  "_comment": "Append-only decision log for the I pillar (DVI-011). Newest reviewed_at per ticker wins; earlier entries stay as a readable diff. A row without a rationale and reviewer is ignored — an unexplained score is not reviewable. Evidence lists the accessions the reviewer actually read; the proposal to review is regenerated at data/interim/<factor>/i_review_queue.json on every score run.",
+  "reviews": []
+}

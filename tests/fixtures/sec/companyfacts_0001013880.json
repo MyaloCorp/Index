@@ -1,0 +1,54 @@
+{
+  "cik": 1013880,
+  "entityName": "FIXTURE CX HOLDINGS, INC.",
+  "facts": {
+    "dei": {
+      "EntityNumberOfEmployees": {
+        "label": "Entity Number of Employees",
+        "units": {
+          "pure": [
+            {"end": "2024-12-31", "val": 54000, "fy": 2024, "fp": "FY", "form": "10-K", "accn": "0001013880-25-000009", "filed": "2025-02-27"}
+          ]
+        }
+      }
+    },
+    "us-gaap": {
+      "Revenues": {
+        "label": "Revenues",
+        "units": {
+          "USD": [
+            {"start": "2023-01-01", "end": "2023-12-31", "val": 2500000000, "fy": 2023, "fp": "FY", "form": "10-K", "accn": "0001013880-24-000010", "filed": "2024-02-28"},
+            {"start": "2024-01-01", "end": "2024-12-31", "val": 2300000000, "fy": 2024, "fp": "FY", "form": "10-K", "accn": "0001013880-25-000009", "filed": "2025-02-27"},
+            {"start": "2024-01-01", "end": "2024-12-31", "val": 2299000000, "fy": 2024, "fp": "FY", "form": "10-K", "accn": "0001013880-24-000010", "filed": "2024-02-28"},
+            {"start": "2025-04-01", "end": "2025-06-30", "val": 520000000, "fy": 2025, "fp": "Q2", "form": "10-Q", "accn": "0001013880-25-000031", "filed": "2025-08-06"},
+            {"start": "2025-04-01", "end": "2025-06-30", "val": 999000000, "fy": 2025, "fp": "Q2", "form": "8-K", "accn": "0001013880-25-000032", "filed": "2025-08-07"}
+          ]
+        }
+      },
+      "OperatingIncomeLoss": {
+        "label": "Operating Income (Loss)",
+        "units": {
+          "USD": [
+            {"start": "2024-01-01", "end": "2024-12-31", "val": 90000000, "fy": 2024, "fp": "FY", "form": "10-K", "accn": "0001013880-25-000009", "filed": "2025-02-27"}
+          ]
+        }
+      },
+      "LongTermDebtNoncurrent": {
+        "label": "Long-Term Debt, Noncurrent",
+        "units": {
+          "USD": [
+            {"end": "2024-12-31", "val": 1000000000, "fy": 2024, "fp": "FY", "form": "10-K", "accn": "0001013880-25-000009", "filed": "2025-02-27"}
+          ]
+        }
+      },
+      "Assets": {
+        "label": "Assets",
+        "units": {
+          "USD": [
+            {"end": "2024-12-31", "val": 2000000000, "fy": 2024, "fp": "FY", "form": "10-K", "accn": "0001013880-25-000009", "filed": "2025-02-27"}
+          ]
+        }
+      }
+    }
+  }
+}
