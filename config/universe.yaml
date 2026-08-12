@@ -1,0 +1,47 @@
+# Candidate universe: firms whose *core revenue model* is screen-based labor sold by the
+# seat, hour, or ticket. Membership is a claim about business model, not a screen result —
+# every entry names the task the disruptor automates (thesis-first, CLAUDE.md #1).
+#
+# CIKs are deliberately absent: they are resolved from SEC's official company_tickers.json
+# by the crosswalk (DVI-007) rather than hand-copied here, where they would silently rot.
+
+filters:
+  exchanges: [NYSE, NASDAQ]
+  min_market_cap_usd: 250_000_000
+  min_price_usd: 1.0
+  require_us_listing: true
+  exclude_sic: ["6798"] # REITs — no digital-labor exposure
+
+companies:
+  - ticker: TTEC
+    name: TTEC Holdings
+    segment: cxm_bpo
+    core_task: outsourced customer-support interactions billed per seat/hour
+  - ticker: TASK
+    name: TaskUs
+    segment: cxm_bpo
+    core_task: outsourced digital support, content moderation, data annotation
+  - ticker: CNXC
+    name: Concentrix
+    segment: cxm_bpo
+    core_task: outsourced customer experience delivery at scale
+  - ticker: G
+    name: Genpact
+    segment: back_office_bpo
+    core_task: finance/accounting and back-office transaction processing
+  - ticker: CNDT
+    name: Conduent
+    segment: back_office_bpo
+    core_task: business-process transaction and claims processing
+  - ticker: MAN
+    name: ManpowerGroup
+    segment: staffing
+    core_task: placement of clerical/administrative temporary labor
+  - ticker: RHI
+    name: Robert Half
+    segment: staffing
+    core_task: placement of accounting/finance/admin contract labor
+  - ticker: KELYA
+    name: Kelly Services
+    segment: staffing
+    core_task: staffing of office/clerical roles

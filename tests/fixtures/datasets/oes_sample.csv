@@ -1,0 +1,10 @@
+NAICS,NAICS_TITLE,OCC_CODE,OCC_TITLE,TOT_EMP
+561400,Business Support Services,00-0000,All Occupations,"500,000"
+561400,Business Support Services,43-4051,Customer Service Representatives,"250,000"
+561400,Business Support Services,43-3031,"Bookkeeping, Accounting, and Auditing Clerks","100,000"
+561400,Business Support Services,11-1021,General and Operations Managers,"50,000"
+561400,Business Support Services,15-1252,Software Developers,**
+561300,Employment Services,00-0000,All Occupations,"300,000"
+561300,Employment Services,43-4051,Customer Service Representatives,"60,000"
+561300,Employment Services,13-1071,Human Resources Specialists,"40,000"
+561300,Employment Services,53-3032,Heavy and Tractor-Trailer Truck Drivers,*
