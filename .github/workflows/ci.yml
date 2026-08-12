@@ -1,0 +1,62 @@
+name: ci
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - run: uv python install 3.12
+      - run: uv sync --all-extras --dev
+
+      - name: lint
+        run: uv run ruff check .
+
+      - name: format
+        run: uv run ruff format --check .
+
+      - name: typecheck
+        run: uv run mypy
+
+      - name: unit tests
+        run: uv run pytest -q
+
+      # Proves the CLI is on PATH and the whole pipeline runs offline on fixtures.
+      # No network: any adapter reaching out here is a bug we want CI to catch.
+      - name: fixture pipeline
+        run: |
+          uv run dvi ingest --factor ai_screen_work --source fixture
+          uv run dvi score --factor ai_screen_work
+          uv run dvi publish --factor ai_screen_work --as-of 2026-01-01
+          test -f data/processed/ai_screen_work/index_2026-01-01.csv
+          test -f data/processed/ai_screen_work/index_2026-01-01.parquet
+          test -f data/processed/ai_screen_work/validation_2026-01-01.json
+          uv run dvi publish --factor ai_screen_work --as-of 2026-04-01
+          uv run dvi backtest --factor ai_screen_work
+          test -f data/processed/ai_screen_work/backtest.json
+
+      - name: idempotency
+        run: |
+          uv run dvi ingest --factor ai_screen_work --source fixture | tee rerun.log
+          grep -q "written=0" rerun.log
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fixture-index
+          path: data/processed/
+          if-no-files-found: ignore

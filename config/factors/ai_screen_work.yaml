@@ -1,0 +1,206 @@
+# v1 factor. The thesis is the contract: everything below only confirms and ranks it.
+
+factor: ai_screen_work
+plugin: ai_screen_work # score/factors/<plugin>.py — the only factor-specific code
+title: Generative/agentic AI vs. screen-based digital labor
+
+thesis: >
+  Firms whose revenue is billed per unit of screen-based human labor (support
+  interactions, transaction processing, placed clerical headcount, transcription,
+  commodity content/design) lose pricing power as generative and agentic systems perform
+  the same task at a fraction of the marginal cost. The trapped incumbent cannot resell
+  the disruptor without collapsing the seat-hour it bills for.
+
+falsified_if: >
+  Exposed firms sustain or grow revenue per employee and headcount over 4+ quarters while
+  AI adoption in their delivery function rises; or they successfully reprice to
+  outcome-based contracts without margin compression.
+
+# Ingest sources for this factor. Free-source-first: swapping in a paid accelerant is a
+# change to this list, never to the engine (§4).
+sources:
+  - fixture # offline reference source; keeps CI network-free
+  - sec_companyfacts # DVI-002 fundamentals (needs DVI_USER_AGENT)
+  - sec_fulltext # DVI-003 qualitative evidence (needs DVI_USER_AGENT)
+  - prices # DVI-006 daily bars for the backtest
+
+# DVI-006. Free default; `tiingo` is the paid accelerant behind the same interface and
+# reads TIINGO_API_KEY from the environment. Swapping providers is this line only.
+prices:
+  provider: stooq
+  start: "2015-01-01"
+  market_suffix: us
+
+# DVI-016. Cohort split for thesis tracking: the top and bottom third by V.
+backtest:
+  cohort_fraction: 0.33
+
+# DVI-015. Validation gates publication: a failed check stops the run before it can
+# overwrite the last good index. Drift only warns -- a thesis playing out fast looks like
+# a data error, and blocking on it would suppress the signal we are hunting for.
+validation:
+  max_fundamentals_age_days: 200 # a quarter plus filing lag
+  max_price_age_days: 7
+  drift_threshold: 0.25 # absolute pillar move between runs
+
+# DVI-007. Both are optional operator-supplied files, resolved relative to config/.
+# Nothing is shipped: a guessed SIC->NAICS row maps a company to the wrong industry, and a
+# wrong industry is a wrong F score. Absent, companies with no `naics:` land in unmatched.
+crosswalks:
+  sic_naics: "" # CSV with columns: sic,naics
+  occupation_mix_overrides: "" # JSON {ticker: {workforce|segment: {soc_code: weight}}}
+
+exposure:
+  primary: aioe # which dataset the F pillar leads with; others are cross-checks
+  occupation_scheme: soc_2018
+
+  # DVI-004. Pin a version and paste the release URL (or vendor the file and set `path`).
+  # Left blank deliberately: fetching whatever a moving URL serves today would let an
+  # exposure table change under a published index. `dvi ingest` refuses until pinned.
+  datasets:
+    aioe: # Felten, Raj & Seamans — AI Occupational Exposure, by SOC
+      version: ""
+      url: ""
+      path: ""
+      scheme: soc_2018
+      occupation_column: SOC
+      title_column: Title
+      score_column: AIOE
+    eloundou: # "GPTs are GPTs" — LLM task exposure aggregated to SOC
+      version: ""
+      url: ""
+      path: ""
+      scheme: soc_2018
+      occupation_column: occupation_code
+      title_column: occupation_title
+      score_column: exposure_beta
+    ilo: # ILO generative-AI exposure, ISCO-08 (non-US coverage)
+      version: ""
+      url: ""
+      path: ""
+      scheme: isco_08
+      occupation_column: isco_code
+      title_column: isco_title
+      score_column: exposure_score
+
+  # DVI-005. Annual BLS OES national industry-occupation employment matrix. Pin the
+  # vintage: changing it shifts every industry's occupation mix, and so every F score.
+  industry_matrix:
+    source: bls_oes
+    version: "" # e.g. "2024"
+    url: ""
+    path: ""
+    industry_scheme: naics_4
+
+
+pillars:
+  # Composite V = weighted blend; weights are priors until the backtest earns better ones
+  # (DVI-016 -> roadmap: backtest-learned weights).
+  # §5: I and F dominate (there is no short without a real trapped incumbent facing a
+  # real disruptor), R scales the bet, X amplifies it. Priors until DVI-016 earns better.
+  weights:
+    I: 0.35 # Inability-to-co-opt — the structural trap
+    F: 0.30 # Factor severity — how hard the disruptor hits this work
+    R: 0.20 # Revenue-at-risk — share of revenue that IS the automated task
+    X: 0.15 # Financial fragility — leverage, fixed cost, contract duration
+  # Pillar-level normalization (applied before weighting).
+  normalization: rank_percentile
+  # Composite normalization: `scale` keeps V comparable across runs, which the backtest
+  # needs. `rank_percentile`/`minmax` re-rank inside one run's universe and make V a
+  # statement about today's peers rather than about the company.
+  composite_normalization: scale
+  weights_status: prior_pending_backtest # DVI-016 may earn better ones
+  secular_vs_transient:
+    # Durable capability trend counts; hype spikes are damped (CLAUDE.md #4).
+    # Persistence, not volume: evidence spread across quarters is secular; the same count
+    # inside one quarter is a news cycle and is multiplied by hype_damping.
+    trend_window_quarters: 8
+    hype_damping: 0.5
+  fragility:
+    # Half-points, not caps: a ratio at its half-point scores 0.5 on that axis and the
+    # curve saturates smoothly above, so badly-levered firms stay distinguishable.
+    # contract_duration is inverted: a long backlog is protection, quarterly renewal is
+    # exposure. Concentration and duration come from config/disclosure/<factor>.json --
+    # no XBRL concept carries them, so absent means unknown, never "not concentrated".
+    min_components: 2
+    half_points:
+      operating_leverage: 0.60 # (SG&A + PP&E + lease liability) / revenue
+      debt_leverage: 0.60 # total debt / assets
+      customer_concentration: 0.50 # top-customer share of revenue
+      contract_duration: 24.0 # months of contracted revenue
+  inability:
+    # Trapped-incumbent language vs resell-capable language. The machine only proposes;
+    # config/reviews/ai_screen_work_i.json holds the human decisions that become I.
+    trap_markers:
+      - "per seat"
+      - "seat-based"
+      - "per agent"
+      - "billable hour"
+      - "headcount"
+      - "full-time equivalent"
+      - "labor arbitrage"
+      - "staffing"
+      - "per ticket"
+    resell_markers:
+      - "software license"
+      - "platform revenue"
+      - "subscription"
+      - "outcome-based pricing"
+      - "productivity tool"
+      - "resell"
+      - "saas"
+  revenue_at_risk:
+    # An occupation counts as "the automatable task" at or above this exposure percentile.
+    # A judgement, so it is config and it travels with every R score.
+    exposed_percentile: 0.7
+  severity:
+    # Below this share of the occupation mix matched to exposure scores, F is null rather
+    # than a company-wide claim extrapolated from a fraction of the workforce.
+    min_coverage: 0.5
+
+# Qualitative evidence pulled by the EDGAR full-text adapter (DVI-003). Data-driven on
+# purpose: tuning the search must never mean editing the adapter.
+evidence:
+  sections:
+    - risk_factors # Item 1A
+    - business # Item 1
+    - mdna # Item 7
+    - human_capital # Item 1, post-2020 disclosure
+  keywords:
+    - "artificial intelligence"
+    - "generative AI"
+    - "automation"
+    - "headcount reduction"
+    - "pricing pressure"
+    - "outcome-based pricing"
+    - "seat-based"
+    - "attrition"
+    - "labor arbitrage"
+  forms: ["10-K", "10-Q", "20-F"]
+  # Leading-indicator discipline (CLAUDE.md #5): only `impact` evidence can carry F.
+  # A benchmark headline is `capability` — real, but not adoption.
+  signal_classes:
+    impact:
+      - "headcount reduction"
+      - "attrition"
+      - "automation"
+      - "pricing pressure"
+      - "outcome-based pricing"
+      - "seat-based"
+      - "labor arbitrage"
+    capability:
+      - "artificial intelligence"
+      - "generative AI"
+  published_snippets: 3 # evidence snippets carried into the published index
+  snippet_context_chars: 600
+  max_hits_per_company: 50
+  # Fetch the matched filing itself. Off = hit lists only (cheap, no snippets to review).
+  fetch_documents: true
+
+# Every admitted company must carry at least one of these, measured over time (CLAUDE.md #2).
+observables:
+  - revenue_per_employee_decline
+  - headcount_reduction
+  - contract_churn
+  - gross_margin_compression
+  - ai_citing_guidance_cut
